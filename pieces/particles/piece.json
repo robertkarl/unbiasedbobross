@@ -1,0 +1,22 @@
+{
+  "name": "particles",
+  "title": "Particle Field",
+  "entry": "sim.js",
+  "functions": [
+    { "name": "paintBackdrop", "sig": "paintBackdrop(ctx, w, h, t)", "does": "Paint the background each frame. A translucent fill leaves motion trails." },
+    { "name": "layoutScene", "sig": "layoutScene(scene, w, h)", "does": "Fill scene.emitters (at least two arc emitters and one line emitter) and scene.wells (at least two gravity wells) for a w x h canvas." },
+    { "name": "spawnParticle", "sig": "spawnParticle(scene, x, y, vx, vy, charge)", "does": "Push one particle onto scene.particles." },
+    { "name": "emitArc", "sig": "emitArc(scene, emitter, dt)", "does": "Spawn particles from a point across the emitter's arc of angles." },
+    { "name": "emitLine", "sig": "emitLine(scene, emitter, dt)", "does": "Spawn particles along the emitter's line segment, launched along its normal." },
+    { "name": "applyGravity", "sig": "applyGravity(p, dt)", "does": "Add uniform downward gravity to the particle's acceleration." },
+    { "name": "applyWells", "sig": "applyWells(scene, p, dt)", "does": "Add the pull of every gravity well to the particle's acceleration (softened inverse-square)." },
+    { "name": "applyCoulomb", "sig": "applyCoulomb(scene, dt)", "does": "Pairwise Coulomb force between charged particles: like charges repel, opposite attract." },
+    { "name": "applyMutualGravity", "sig": "applyMutualGravity(scene, dt)", "does": "Pairwise gravitational attraction between particles by mass." },
+    { "name": "integrate", "sig": "integrate(p, dt)", "does": "Advance velocity and position from accumulated acceleration, clear the acceleration, age the particle." },
+    { "name": "collideWalls", "sig": "collideWalls(p, w, h)", "does": "Bounce the particle off the canvas edges with some energy loss." },
+    { "name": "reapDead", "sig": "reapDead(scene)", "does": "Remove particles past their lifetime and cap the total at about 450." },
+    { "name": "drawParticle", "sig": "drawParticle(ctx, p)", "does": "Draw one glowing particle; colour by charge sign, fade with age." },
+    { "name": "drawEmitter", "sig": "drawEmitter(ctx, emitter, t)", "does": "Draw an emitter: the arc it sprays across, or its line segment." },
+    { "name": "drawWell", "sig": "drawWell(ctx, well, t)", "does": "Draw a gravity well as pulsing concentric rings." }
+  ]
+}

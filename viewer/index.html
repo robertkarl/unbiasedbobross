@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>bobross</title>
+<style>
+  :root {
+    --bg: #15120f; --panel: #1d1915; --panel-2: #24201b; --line: #3a332b;
+    --ink: #ece3d4; --dim: #9a8f7f; --faint: #6b6257;
+    --white: #f4efe6; --yellow: #f2c84b; --red: #e2543c; --green: #7fb069;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --serif: "Iowan Old Style", Palatino, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--mono); overflow: hidden; }
+  body { display: grid; grid-template-rows: 52px 1fr 118px; }
+
+  header { display: flex; align-items: center; gap: 18px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+  .brand { font-family: var(--serif); font-size: 22px; font-style: italic; color: var(--white); }
+  .piece { font-family: var(--serif); font-size: 17px; color: var(--dim); }
+  .stats { margin-left: auto; display: flex; gap: 22px; font-size: 13px; color: var(--dim); align-items: center; }
+  .stats b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #state { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; }
+  #state.live { color: var(--red); border-color: var(--red); }
+  #state.done { color: var(--green); border-color: var(--green); }
+  #state.think { color: var(--yellow); border-color: var(--yellow); animation: blink 1.4s ease-in-out infinite; }
+
+  main { display: grid; grid-template-columns: 570px 1fr; min-height: 0; }
+  .brush { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+  .tab { display: flex; justify-content: space-between; padding: 8px 16px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .tab #fname { color: var(--ink); }
+  #code { flex: 1; margin: 0; padding: 12px 16px 200px; overflow: hidden; font: 12.5px/1.55 var(--mono); white-space: pre; tab-size: 2; color: #d9cfbf; }
+  #code .c { color: var(--faint); font-style: italic; }
+  #code .s { color: #c9a66b; }
+  #code .n { color: #d98e73; }
+  #code .k { color: #8fb3c9; }
+  #code .f { color: var(--white); }
+  #cursor { display: inline-block; width: 8px; height: 15px; margin-bottom: -3px; background: var(--yellow); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .easel { display: flex; flex-direction: column; min-height: 0; padding: 14px 18px 10px; gap: 10px; }
+  .frame { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #0b0d12; box-shadow: 0 0 0 6px var(--panel-2); transition: box-shadow .6s; }
+  .frame.flash { box-shadow: 0 0 0 6px var(--yellow); transition: none; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #blank { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-style: italic; font-size: 22px; color: #3c4150; pointer-events: none; transition: opacity .8s; }
+  #toast { position: absolute; left: 16px; bottom: 14px; font-size: 15px; color: var(--white); background: rgba(21,18,15,.82); border-left: 4px solid var(--yellow); padding: 7px 12px; border-radius: 2px; opacity: 0; transition: opacity .9s; }
+  #toast.show { opacity: 1; transition: none; }
+  #toast small { color: var(--dim); margin-left: 8px; }
+
+  #palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 8px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 12.5px; border: 1px dashed var(--line); border-radius: 4px; color: var(--faint); white-space: nowrap; overflow: hidden; }
+  .chip i { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--faint); }
+  .chip.painting { color: var(--ink); border: 1px solid var(--yellow); }
+  .chip.painting i { border-color: var(--yellow); animation: pulse .7s ease-in-out infinite alternate; }
+  @keyframes pulse { to { background: var(--yellow); } }
+  .chip.live { color: var(--ink); border: 1px solid var(--line); background: var(--panel-2); }
+  .chip.live i { background: var(--paint); border-color: var(--paint); }
+  .chip.error { border-color: var(--red); color: var(--red); }
+  .chip.helper { font-size: 11.5px; opacity: .8; }
+
+  footer { display: grid; grid-template-columns: 1fr 330px; border-top: 1px solid var(--line); min-height: 0; }
+  #voice { padding: 10px 22px; min-height: 0; display: flex; }
+  #say { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); flex: 1; font: 15px/1.5 var(--serif); color: var(--ink); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  #say .comment { color: var(--white); }
+  #say .comment::before { content: '\201C'; color: var(--yellow); }
+  #say .comment::after { content: '\201D'; color: var(--yellow); }
+  #say div { white-space: pre-wrap; }
+  #say .thinking { color: var(--dim); font-style: italic; }
+  #tool { padding: 12px 18px; font-size: 12px; color: var(--dim); border-left: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
+  #tool div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tool .err { color: var(--red); }
+  #tool div:last-child { color: var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">bobross</span>
+  <span class="piece" id="piece"></span>
+  <div class="stats">
+    <span id="model"></span>
+    <span>strokes <b id="strokes">0</b></span>
+    <b id="clock">00:00</b>
+    <span id="state">waiting</span>
+  </div>
+</header>
+<main>
+  <section class="brush">
+    <div class="tab"><span id="fname">no file yet</span><span id="fstat"></span></div>
+    <pre id="code"></pre>
+  </section>
+  <section class="easel">
+    <div class="frame" id="frame">
+      <iframe id="canvas" src="/piece/host.html"></iframe>
+      <div id="blank">blank canvas</div>
+      <div id="toast"></div>
+    </div>
+    <div id="palette"></div>
+  </section>
+</main>
+<footer>
+  <div id="voice"><div id="say"></div></div>
+  <div id="tool"></div>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const PAINTS = ['#4f86c6', '#7fb069', '#d8a03d', '#c8324b', '#f4efe6', '#2fa38a', '#e8732e', '#a67c52', '#f2c84b', '#8f6fc1', '#5fb3ce', '#e2543c', '#b5c95a', '#d98ea8', '#9fb4c7'];
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+let units = [];
+let chips = new Map();
+let hostReady = false;
+let strokes = 0;
+let clockStart = null, clockStop = null;
+let narration = [];
+const host = $('canvas');
+
+// ---- canvas host -----------------------------------------------------------
+function install(u) {
+  if (hostReady) host.contentWindow.postMessage({ br: 'install', name: u.name, code: u.code }, '*');
+}
+addEventListener('message', (ev) => {
+  const m = ev.data;
+  if (!m || !m.br) return;
+  if (m.br === 'ready') {
+    hostReady = true;
+    units.forEach(install);
+    window.__brReady = true;
+  } else if (m.br === 'error') {
+    chips.get(m.name)?.classList.add('error');
+    toolLine(`${m.name}: ${m.message}`, true);
+  }
+});
+
+// ---- palette ---------------------------------------------------------------
+function chip(name, helper) {
+  let el = chips.get(name);
+  if (el) return el;
+  el = document.createElement('div');
+  el.className = 'chip' + (helper ? ' helper' : '');
+  el.style.setProperty('--paint', PAINTS[chips.size % PAINTS.length]);
+  el.innerHTML = `<i></i><span>${esc(name)}</span>`;
+  $('palette').appendChild(el);
+  chips.set(name, el);
+  return el;
+}
+
+function landed(u, quiet) {
+  if (u.kind !== 'function' && u.kind !== 'class') return;
+  const el = chip(u.name, true);
+  el.classList.remove('painting', 'error');
+  if (!el.classList.contains('live')) strokes++;
+  el.classList.add('live');
+  $('strokes').textContent = strokes;
+  $('blank').style.opacity = 0;
+  if (quiet) return;
+  const t = $('toast');
+  t.innerHTML = `${u.retouch ? 'retouched' : '+'} ${esc(u.name)}()<small>${u.code.split('\n').length} lines</small>`;
+  t.classList.add('show');
+  $('frame').classList.add('flash');
+  clearTimeout(landed.timer);
+  landed.timer = setTimeout(() => { t.classList.remove('show'); $('frame').classList.remove('flash'); }, 1600);
+}
+
+// ---- code pane -------------------------------------------------------------
+const RE = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\.|[^`\\])*`?)|\b(\d[\w.]*)\b|\b(function|const|let|var|return|if|else|for|while|of|in|new|class|break|continue|true|false|null|undefined|this|typeof|export|import|from|default|switch|case|do)\b|([A-Za-z_$][\w$]*)(?=\s*\()/g;
+function highlight(src) {
+  let out = '', last = 0;
+  for (const m of src.matchAll(RE)) {
+    out += esc(src.slice(last, m.index));
+    const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : m[4] ? 'k' : 'f';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(src.slice(last));
+}
+// The comment above the function being written doubles as the painter's voice.
+let lastComment = '';
+function voiceFromCode(f) {
+  if (!f.writing) return;
+  const lines = f.text.slice(0, f.text.lastIndexOf('\n', f.head - 1) + 1).split('\n');
+  let end = lines.length - 1;
+  while (end >= 0 && !/^\s*\/\//.test(lines[end])) end--;
+  if (end < 0) return;
+  let start = end;
+  while (start > 0 && /^\s*\/\//.test(lines[start - 1])) start--;
+  const text = lines.slice(start, end + 1).map((l) => l.replace(/^\s*\/\/\s?/, '')).join(' ').trim();
+  if (text.length < 12 || text === lastComment) return;
+  lastComment = text;
+  narration.push({ kind: 'comment', text: '' });
+  say('comment', text);
+}
+let scrollTarget = 0;
+function showFile(f) {
+  voiceFromCode(f);
+  $('fname').textContent = f.file;
+  $('fstat').textContent = `${f.text.split('\n').length} lines${f.writing ? ' · writing' : ''}`;
+  const code = $('code');
+  code.innerHTML = highlight(f.text.slice(0, f.head)) + (f.writing ? '<span id="cursor"></span>' : '<span id="cursor" style="visibility:hidden"></span>') + highlight(f.text.slice(f.head));
+  scrollTarget = Math.max(0, $('cursor').offsetTop - code.offsetTop - code.clientHeight * 0.62);
+}
+(function ease() {
+  const code = $('code');
+  const d = scrollTarget - code.scrollTop;
+  if (Math.abs(d) > 0.5) code.scrollTop += d * 0.18;
+  requestAnimationFrame(ease);
+})();
+
+// ---- narration -------------------------------------------------------------
+function say(kind, text) {
+  const last = narration[narration.length - 1];
+  if (last && last.kind === kind) last.text += text;
+  else narration.push({ kind, text });
+  let total = narration.reduce((n, s) => n + s.text.length, 0);
+  while (total > 900 && narration.length) {
+    const cut = Math.min(total - 900, narration[0].text.length);
+    narration[0].text = narration[0].text.slice(cut);
+    total -= cut;
+    if (!narration[0].text) narration.shift();
+  }
+  $('say').innerHTML = narration.map((s) => `<div class="${s.kind}">${esc(s.text.trim().replace(/\*\*|`/g, ''))}</div>`).join('');
+}
+function toolLine(text, err) {
+  const el = document.createElement('div');
+  if (err) el.className = 'err';
+  el.textContent = text;
+  $('tool').appendChild(el);
+  while ($('tool').children.length > 5) $('tool').firstChild.remove();
+}
+
+// ---- clock -----------------------------------------------------------------
+function startClock(elapsed = 0) {
+  if (clockStart != null) return;
+  clockStart = performance.now() - elapsed;
+  $('state').textContent = 'painting';
+  $('state').className = 'live';
+}
+setInterval(() => {
+  if (clockStart == null) return;
+  const s = Math.floor(((clockStop ?? performance.now()) - clockStart) / 1000);
+  $('clock').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}, 250);
+
+// ---- event feed ------------------------------------------------------------
+const on = {
+  snapshot(e) {
+    $('piece').textContent = e.piece.title;
+    $('palette').innerHTML = '';
+    chips = new Map();
+    strokes = 0;
+    narration = [];
+    for (const f of e.piece.functions) chip(f.name, false);
+    units = e.units;
+    units.forEach((u) => { install(u); landed(u, true); });
+    if (e.model) $('model').textContent = e.model;
+    if (e.elapsed != null) startClock(e.elapsed);
+    e.narration.forEach((s) => say(s.kind, s.text));
+    e.files.forEach(showFile);
+    if (e.finished) on.done();
+  },
+  meta(e) { $('model').textContent = e.model; },
+  ponder(e) {
+    startClock();
+    $('state').textContent = e.tokens ? `thinking \u00b7 ~${e.tokens} tokens` : 'thinking';
+    $('state').className = 'think';
+    return true;
+  },
+  say(e) { startClock(); say(e.kind, e.text); },
+  tool(e) {
+    startClock();
+    if (e.phase === 'end') toolLine(`${e.name}  ${e.detail || ''}`);
+  },
+  file(e) { startClock(); showFile(e); },
+  painting(e) {
+    for (const el of chips.values()) el.classList.remove('painting');
+    if (e.name && !chips.get(e.name)?.classList.contains('live')) chip(e.name, true).classList.add('painting');
+  },
+  unit(e) {
+    const i = units.findIndex((u) => u.key === e.key);
+    if (i >= 0) units[i] = e; else units.push(e);
+    install(e);
+    landed(e, false);
+  },
+  done() {
+    clockStop = performance.now();
+    $('state').textContent = 'finished';
+    $('state').className = 'done';
+  },
+};
+new EventSource('/events').onmessage = (m) => {
+  const e = JSON.parse(m.data);
+  const pondering = on[e.type]?.(e);
+  if (!pondering && $('state').className === 'think') { $('state').textContent = 'painting'; $('state').className = 'live'; }
+};
+</script>
+</body>
+</html>

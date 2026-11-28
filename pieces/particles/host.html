@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#0b0d12;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the canvas, the scene object and the frame loop. It never
+// changes; the model only supplies the functions it calls.
+const FNS = ['paintBackdrop','layoutScene','spawnParticle','emitArc','emitLine','applyGravity','applyWells',
+  'applyCoulomb','applyMutualGravity','integrate','collideWalls','reapDead','drawParticle','drawEmitter','drawWell'];
+BR.stub(FNS);
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const scene = { particles: [], emitters: [], wells: [], w: 0, h: 0, t: 0 };
+
+function layout() {
+  scene.w = canvas.width = innerWidth;
+  scene.h = canvas.height = innerHeight;
+  scene.emitters = [];
+  scene.wells = [];
+  BR.call('layoutScene', scene, scene.w, scene.h);
+}
+addEventListener('resize', layout);
+BR.onInstall('layoutScene', layout);
+layout();
+
+function draw(name, ...args) {
+  ctx.save();
+  BR.call(name, ctx, ...args);
+  ctx.restore();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 30);
+  last = now;
+  scene.t += dt;
+  const { w, h } = scene;
+
+  if (BR.isLive('paintBackdrop')) draw('paintBackdrop', w, h, scene.t);
+  else { ctx.fillStyle = '#0b0d12'; ctx.fillRect(0, 0, w, h); }
+
+  for (const e of scene.emitters) BR.call(e.kind === 'line' ? 'emitLine' : 'emitArc', scene, e, dt);
+  BR.call('applyCoulomb', scene, dt);
+  BR.call('applyMutualGravity', scene, dt);
+  for (const p of scene.particles) {
+    BR.call('applyGravity', p, dt);
+    BR.call('applyWells', scene, p, dt);
+    BR.call('integrate', p, dt);
+    BR.call('collideWalls', p, w, h);
+  }
+  BR.call('reapDead', scene);
+  if (scene.particles.length > 2000) scene.particles.splice(0, scene.particles.length - 2000);
+
+  for (const well of scene.wells) draw('drawWell', well, scene.t);
+  for (const e of scene.emitters) draw('drawEmitter', e, scene.t);
+  for (const p of scene.particles) draw('drawParticle', p);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

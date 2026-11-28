@@ -1,0 +1,10 @@
+{
+  "name": "bobross",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Watch an agent paint software: live function-by-function render of a streaming model",
+  "bin": { "bobross": "bin/bobross.js" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "acorn": "^8.14.0", "playwright-core": "1.58.2" }
+}
