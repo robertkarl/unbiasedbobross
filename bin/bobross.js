@@ -23,6 +23,7 @@ const { values: opt, positionals } = parseArgs({
     model: { type: 'string' },
     effort: { type: 'string', default: 'low' }, // less silent deliberation before the first stroke
     upstream: { type: 'string' },
+    'thinking-format': { type: 'string', default: 'qwen' }, // pi: 'qwen' (chat-template kwargs) or 'effort' (reasoning_effort)
     context: { type: 'string', default: '131072' }, // pi: context window of the served model
     port: { type: 'string', default: '4700' },
     record: { type: 'string' },
@@ -127,7 +128,9 @@ function runAgent(workdir, proxyUrl, studio) {
         id: opt.model, name: opt.model, reasoning: true, input: ['text'],
         contextWindow: Number(opt.context), maxTokens: 32768,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-        compat: { thinkingFormat: 'qwen-chat-template', chatTemplateKwargs: {}, supportsDeveloperRole: false, supportsStore: false, maxTokensField: 'max_tokens' },
+        compat: opt['thinking-format'] === 'effort'
+          ? { supportsStore: false, supportsDeveloperRole: false, supportsReasoningEffort: true, maxTokensField: 'max_tokens', requiresReasoningContentOnAssistantMessages: true }
+          : { thinkingFormat: 'qwen-chat-template', chatTemplateKwargs: {}, supportsDeveloperRole: false, supportsStore: false, maxTokensField: 'max_tokens' },
       }] } },
     }, null, 2));
     const args = ['-p', '--no-session', '--no-context-files', '--no-extensions', '--no-skills', '--no-prompt-templates', '--offline',

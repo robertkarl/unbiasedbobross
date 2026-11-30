@@ -11,7 +11,8 @@ node bin/bobross.js serve                                # proxy + viewer; run t
 npm test
 
 # pi against a local OpenAI-compatible server (llama.cpp), through the proxy
-node bin/bobross.js paint --agent pi --model <served-id> --upstream http://<host>:<port> --context 196608
+node bin/bobross.js paint --piece landscape --agent pi --model <served-id> --upstream http://<host>:<port> \\
+  --context 131072 [--thinking-format effort --effort minimal]   # effort: models that take reasoning_effort
 ```
 
 Viewer: http://127.0.0.1:4700/ (code pane, canvas, function palette, narration).
@@ -37,6 +38,11 @@ A piece is a directory under `pieces/`: `piece.json` (function names and signatu
 `SPEC.md` (handed to the agent), and `host.html` (fixed frame loop that calls the
 functions through `BR.call`, so a missing or throwing function never stops the scene).
 
+Pieces: `particles` (15 functions), `landscape` (22 back-to-front paint layers), `reef` (22:
+scenery, then fish that school, feed and flee a shark). Rules that keep a piece watchable:
+the host owns data and plumbing so every function is visible on its own; the spec fixes the
+writing order; anything that can starve the scene (a reaper, a spawner) comes early.
+
 ## Known limits
 
 - The proxy rewrites Anthropic requests to set `eager_input_streaming: true` on client tools;
@@ -46,4 +52,8 @@ functions through `BR.call`, so a missing or throwing function never stops the s
   streams into the narration strip. `--agent pi` uses a throwaway `PI_CODING_AGENT_DIR`.
   Codex (`apply_patch`, Responses API) is not parsed; its files arrive via disk polling
   only after each tool call finishes.
+- A write whose `content` argument streams before `path` is shown on the piece's entry file
+  until the path arrives (Inkling 2 Mini orders its arguments this way).
 - Thinking text is withheld by the API; the viewer shows a token meter instead.
+- The proxy needs outbound network access for `node`. On a Mac with Little Snitch, an unruled
+  binary stalls in the TLS handshake (ETIMEDOUT) while `curl` works; add a rule rather than route around it.

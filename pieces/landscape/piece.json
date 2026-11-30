@@ -1,0 +1,117 @@
+{
+  "name": "landscape",
+  "title": "Mountain Lake at Dusk",
+  "entry": "painting.js",
+  "functions": [
+    {
+      "name": "paintSky",
+      "sig": "paintSky(ctx, w, h, t)",
+      "does": "Fill the whole canvas with a dusk sky gradient: deep blue at the top through violet to warm orange at the horizon (about 62% down)."
+    },
+    {
+      "name": "paintStars",
+      "sig": "paintStars(ctx, w, h, t)",
+      "does": "A hundred or so small stars in the upper sky that twinkle slowly with `t`."
+    },
+    {
+      "name": "paintSun",
+      "sig": "paintSun(ctx, w, h, t)",
+      "does": "A low sun just above the horizon with a wide soft radial glow."
+    },
+    {
+      "name": "paintClouds",
+      "sig": "paintClouds(ctx, w, h, t)",
+      "does": "Several soft clouds built from overlapping translucent ellipses, lit pink underneath, drifting slowly sideways and wrapping."
+    },
+    {
+      "name": "paintFarMountains",
+      "sig": "paintFarMountains(ctx, w, h, t)",
+      "does": "A distant hazy blue-violet mountain range across the full width, outline from `ridge`."
+    },
+    {
+      "name": "paintNearMountains",
+      "sig": "paintNearMountains(ctx, w, h, t)",
+      "does": "A closer, darker, taller range with a different seed, overlapping the far one."
+    },
+    {
+      "name": "paintSnowCaps",
+      "sig": "paintSnowCaps(ctx, w, h, t)",
+      "does": "Pale snow on the highest parts of the near range (same outline as `paintNearMountains`)."
+    },
+    {
+      "name": "paintMist",
+      "sig": "paintMist(ctx, w, h, t)",
+      "does": "Horizontal bands of translucent mist at the foot of the mountains, drifting slowly."
+    },
+    {
+      "name": "paintLake",
+      "sig": "paintLake(ctx, w, h, t)",
+      "does": "A lake filling the area from the horizon down to about 82% of the height, mirroring the sky colours, darker toward the viewer."
+    },
+    {
+      "name": "paintSunPath",
+      "sig": "paintSunPath(ctx, w, h, t)",
+      "does": "The sun's shimmering reflection: short bright horizontal dashes down the lake under the sun, moving with `t`."
+    },
+    {
+      "name": "paintRipples",
+      "sig": "paintRipples(ctx, w, h, t)",
+      "does": "Thin pale ripple lines across the lake that slide gently."
+    },
+    {
+      "name": "paintFarShore",
+      "sig": "paintFarShore(ctx, w, h, t)",
+      "does": "A dark tree-line strip along the far shore at the horizon with tiny pointed pine tops."
+    },
+    {
+      "name": "paintMeadow",
+      "sig": "paintMeadow(ctx, w, h, t)",
+      "does": "The near bank: a rolling dark green meadow across the bottom of the canvas, outline from `ridge`."
+    },
+    {
+      "name": "paintPines",
+      "sig": "paintPines(ctx, w, h, t)",
+      "does": "Eight to twelve tall pine trees of varied size standing on the meadow, each a trunk with stacked jagged tiers, swaying a little."
+    },
+    {
+      "name": "paintCabin",
+      "sig": "paintCabin(ctx, w, h, t)",
+      "does": "A small log cabin on the meadow with a pitched roof, a door and one warmly lit window that flickers."
+    },
+    {
+      "name": "paintSmoke",
+      "sig": "paintSmoke(ctx, w, h, t)",
+      "does": "Smoke puffs rising and spreading from the cabin's chimney, fading as they climb."
+    },
+    {
+      "name": "paintBigTree",
+      "sig": "paintBigTree(ctx, w, h, t)",
+      "does": "One large leafy tree in the right foreground: a dark branching trunk and a crown of many overlapping leaf blobs."
+    },
+    {
+      "name": "paintGrass",
+      "sig": "paintGrass(ctx, w, h, t)",
+      "does": "Hundreds of thin grass blades along the bottom edge, waving in the wind."
+    },
+    {
+      "name": "paintFlowers",
+      "sig": "paintFlowers(ctx, w, h, t)",
+      "does": "Small wildflowers scattered in the grass in three or four colours."
+    },
+    {
+      "name": "paintBirds",
+      "sig": "paintBirds(ctx, w, h, t)",
+      "does": "A loose flock of small V-shaped birds crossing the sky, wings flapping."
+    },
+    {
+      "name": "paintFireflies",
+      "sig": "paintFireflies(ctx, w, h, t)",
+      "does": "Glowing fireflies wandering above the meadow, pulsing."
+    },
+    {
+      "name": "paintVignette",
+      "sig": "paintVignette(ctx, w, h, t)",
+      "does": "A soft dark vignette around the edges, and a small signature in the bottom right corner."
+    }
+  ]
+}

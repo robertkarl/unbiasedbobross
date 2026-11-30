@@ -120,12 +120,22 @@ export class Studio extends EventEmitter {
     const f = {}; // canonical field -> {text, done}
     let abs = null;
     let base = null;
+    let guessed = false;
     const apply = () => {
-      if (!f.path?.done) return;
-      if (!abs) {
-        abs = path.resolve(this.workdir, f.path.text);
-        base = this.files.get(abs)?.text ?? readIfExists(abs);
-      }
+      if (f.path?.done) {
+        const real = path.resolve(this.workdir, f.path.text);
+        if (guessed && real !== abs) this.files.delete(abs);
+        if (!abs || guessed) {
+          abs = real;
+          guessed = false;
+          base = this.files.get(abs)?.text ?? readIfExists(abs);
+        }
+      } else if (f.content && this.piece?.entry) {
+        // Some models emit "content" before "path". Until the path arrives,
+        // assume the write targets the piece's entry file.
+        abs = path.resolve(this.workdir, this.piece.entry);
+        guessed = true;
+      } else return;
       if (f.content) {
         this.#setFile(abs, f.content.text, f.content.text.length, !f.content.done);
       } else if (f.old?.done && f.new && base != null) {

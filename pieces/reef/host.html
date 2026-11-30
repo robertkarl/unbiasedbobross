@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#06131f;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the canvas, the data and the frame loop. It never changes; the
+// model only supplies the functions it calls.
+const FNS = ["paintWater", "paintLightRays", "paintSand", "paintRocks", "paintSeaweed", "drawFish", "swim", "avoidWalls", "steerCohesion", "steerAlignment", "steerSeparation", "drawBubble", "riseBubble", "drawFood", "sinkFood", "seekFood", "drawShark", "moveShark", "fleeShark", "drawJelly", "driftJelly", "paintPlankton"];
+BR.stub(FNS);
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+// Deterministic helpers so a layer drawn every frame does not flicker.
+function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => ((s = (s ^ (s << 13)) >>> 0, s = (s ^ (s >>> 17)) >>> 0, s = (s ^ (s << 5)) >>> 0) / 4294967296); }
+function hash1(i, seed) { let x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }
+function noise1(x, seed) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash1(i, seed) * (1 - u) + hash1(i + 1, seed) * u; }
+function ridge(x, seed) { return (noise1(x, seed) + 0.5 * noise1(x * 2.1, seed + 7) + 0.25 * noise1(x * 4.3, seed + 13)) / 1.75; }
+function draw(name, ...args) { ctx.save(); BR.call(name, ctx, ...args); ctx.restore(); }
+
+const S = { fish: [], bubbles: [], food: [], jellies: [], shark: null, w: 0, h: 0, t: 0 };
+const R = rng(42);
+function populate() {
+  S.w = canvas.width = innerWidth; S.h = canvas.height = innerHeight;
+  S.fish = []; S.jellies = [];
+  for (let i = 0; i < 70; i++) { const a = R() * 6.283, sp = 50 + R() * 50;
+    S.fish.push({ x: R() * S.w, y: S.h * (0.1 + R() * 0.7), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.4, hue: [18, 38, 52, 190, 300][i % 5] + R() * 14, size: 0.7 + R() * 0.7 }); }
+  for (let i = 0; i < 5; i++) S.jellies.push({ x: S.w * (0.12 + 0.19 * i), y: S.h * (0.3 + R() * 0.4), vx: 0, vy: 0, hue: 280 + R() * 60, phase: R() * 6 });
+  S.shark = { x: S.w * 0.8, y: S.h * 0.35, vx: 0, vy: 0 };
+}
+addEventListener('resize', populate); populate();
+let last = performance.now(), bubbleIn = 0, foodIn = 2;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 30); last = now; S.t += dt;
+  const { w, h, t } = S;
+  ctx.fillStyle = '#06131f'; ctx.fillRect(0, 0, w, h);
+  for (const n of ['paintWater', 'paintLightRays', 'paintSand', 'paintRocks', 'paintSeaweed']) draw(n, w, h, t);
+
+  if ((bubbleIn -= dt) < 0) { bubbleIn = 0.12; S.bubbles.push({ x: w * [0.18, 0.47, 0.71][Math.floor(Math.random() * 3)] + Math.random() * 30, y: h * 0.9, r: 2 + Math.random() * 6, born: t }); }
+  if ((foodIn -= dt) < 0) { foodIn = 5; const x = w * (0.2 + Math.random() * 0.6); for (let i = 0; i < 9; i++) S.food.push({ x: x + Math.random() * 90 - 45, y: -Math.random() * 40, eaten: false }); }
+
+  for (const p of S.food) BR.call('sinkFood', p, dt);
+  for (const b of S.bubbles) BR.call('riseBubble', b, dt, t);
+  S.food = S.food.filter((p) => !p.eaten && p.y < h * 0.9).slice(-80);
+  S.bubbles = S.bubbles.filter((b) => b.y > -20 && t - b.born < 30).slice(-200);
+
+  BR.call('moveShark', S.shark, S.fish, w, h, dt);
+  S.shark.x += S.shark.vx * dt; S.shark.y += S.shark.vy * dt;
+  for (const f of S.fish) {
+    const nb = []; for (const o of S.fish) if (o !== f && (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < 70 * 70) nb.push(o);
+    BR.call('steerCohesion', f, nb, dt); BR.call('steerAlignment', f, nb, dt); BR.call('steerSeparation', f, nb, dt);
+    BR.call('seekFood', f, S.food, dt); BR.call('fleeShark', f, S.shark, dt);
+    BR.call('avoidWalls', f, w, h, dt); BR.call('swim', f, dt);
+    if (!(Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.vx) && Number.isFinite(f.vy))) { f.x = w / 2; f.y = h / 2; f.vx = 60; f.vy = 0; }
+  }
+  for (const j of S.jellies) BR.call('driftJelly', j, w, h, dt, t);
+
+  for (const j of S.jellies) draw('drawJelly', j, t);
+  for (const p of S.food) draw('drawFood', p);
+  for (const f of S.fish) draw('drawFish', f, t);
+  draw('drawShark', S.shark, t);
+  for (const b of S.bubbles) draw('drawBubble', b, t);
+  draw('paintPlankton', w, h, t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

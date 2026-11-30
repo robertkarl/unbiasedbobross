@@ -79,3 +79,20 @@ test('studio: openai-style tool call stream', () => {
   studio.flush();
   assert.deepEqual(units, ['f']);
 });
+
+test('studio: content streamed before path lands on the entry file', async () => {
+  const { Studio } = await import('../src/studio.js');
+  const os = await import('node:os'); const fsm = await import('node:fs'); const pm = await import('node:path');
+  const dir = fsm.mkdtempSync(pm.join(os.tmpdir(), 'br-'));
+  const studio = new Studio({ workdir: dir, piece: { name: 'x', entry: 'a.js', functions: [{ name: 'one' }] } });
+  const units = [];
+  studio.on('event', (e) => e.type === 'unit' && units.push(e));
+  const s = studio.openStream({ flavor: 'openai', hasTools: true, model: 'm' });
+  const d = (o) => s.chunk(`data: ${JSON.stringify({ choices: [{ delta: o }] })}\n\n`);
+  d({ tool_calls: [{ index: 0, id: 'c', function: { name: 'write', arguments: '{"content":"function one() { return 1; }\\n' } }] });
+  await new Promise((r) => setTimeout(r, 50));
+  const early = units.length;
+  d({ tool_calls: [{ index: 0, function: { arguments: 'function two() {}\\n","path":"a.js"}' } }] });
+  s.end();
+  assert.ok(early >= 1, 'first function extracted before the path arrived');
+});

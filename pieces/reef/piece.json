@@ -1,0 +1,117 @@
+{
+  "name": "reef",
+  "title": "Coral Reef",
+  "entry": "reef.js",
+  "functions": [
+    {
+      "name": "paintWater",
+      "sig": "paintWater(ctx, w, h, t)",
+      "does": "Fill the tank with a deep-sea gradient: bright turquoise at the surface to dark navy at the bottom."
+    },
+    {
+      "name": "paintLightRays",
+      "sig": "paintLightRays(ctx, w, h, t)",
+      "does": "Five or six wide translucent shafts of sunlight slanting down from the surface, swaying slowly."
+    },
+    {
+      "name": "paintSand",
+      "sig": "paintSand(ctx, w, h, t)",
+      "does": "A pale rippled sandy floor across the bottom 12% of the tank, outline from `ridge`."
+    },
+    {
+      "name": "paintRocks",
+      "sig": "paintRocks(ctx, w, h, t)",
+      "does": "A few rounded dark rocks and bright coral fans sitting on the sand."
+    },
+    {
+      "name": "paintSeaweed",
+      "sig": "paintSeaweed(ctx, w, h, t)",
+      "does": "A dozen tall seaweed strands rooted in the sand, each a wavy stroke swaying with `t`."
+    },
+    {
+      "name": "drawFish",
+      "sig": "drawFish(ctx, f, t)",
+      "does": "Draw one fish at `f.x, f.y`, pointing along its velocity: body ellipse coloured by `f.hue`, wagging tail, an eye. Size from `f.size`."
+    },
+    {
+      "name": "swim",
+      "sig": "swim(f, dt)",
+      "does": "Move the fish: add its velocity to its position, keep its speed between 40 and 140 px/s."
+    },
+    {
+      "name": "avoidWalls",
+      "sig": "avoidWalls(f, w, h, dt)",
+      "does": "Steer the fish smoothly away from the tank sides, the surface and the sand so it never leaves."
+    },
+    {
+      "name": "steerCohesion",
+      "sig": "steerCohesion(f, neighbors, dt)",
+      "does": "Nudge the fish's velocity toward the average position of its neighbours."
+    },
+    {
+      "name": "steerAlignment",
+      "sig": "steerAlignment(f, neighbors, dt)",
+      "does": "Nudge the fish's velocity toward the average velocity of its neighbours, so schools form."
+    },
+    {
+      "name": "steerSeparation",
+      "sig": "steerSeparation(f, neighbors, dt)",
+      "does": "Push the fish away from neighbours closer than about 22 px."
+    },
+    {
+      "name": "drawBubble",
+      "sig": "drawBubble(ctx, b, t)",
+      "does": "Draw one bubble at `b.x, b.y` with radius `b.r`: a thin pale ring with a highlight."
+    },
+    {
+      "name": "riseBubble",
+      "sig": "riseBubble(b, dt, t)",
+      "does": "Make the bubble rise (faster when larger) and wobble sideways."
+    },
+    {
+      "name": "drawFood",
+      "sig": "drawFood(ctx, p)",
+      "does": "Draw one food pellet at `p.x, p.y` as a small warm glowing dot."
+    },
+    {
+      "name": "sinkFood",
+      "sig": "sinkFood(p, dt)",
+      "does": "Make the pellet sink slowly with a slight drift."
+    },
+    {
+      "name": "seekFood",
+      "sig": "seekFood(f, food, dt)",
+      "does": "Steer the fish toward the nearest pellet within 220 px; if within 8 px set `p.eaten = true` and grow `f.size` a little (max 2)."
+    },
+    {
+      "name": "drawShark",
+      "sig": "drawShark(ctx, s, t)",
+      "does": "Draw the shark at `s.x, s.y` pointing along its velocity (or right if still): long grey body, dorsal fin, tail, pale belly, about 120 px long."
+    },
+    {
+      "name": "moveShark",
+      "sig": "moveShark(s, fish, w, h, dt)",
+      "does": "Make the shark cruise toward the densest nearby fish at up to 90 px/s, turning slowly, and stay inside the tank."
+    },
+    {
+      "name": "fleeShark",
+      "sig": "fleeShark(f, s, dt)",
+      "does": "Fish within 150 px of the shark dart directly away from it."
+    },
+    {
+      "name": "drawJelly",
+      "sig": "drawJelly(ctx, j, t)",
+      "does": "Draw one jellyfish at `j.x, j.y`: a translucent pulsing bell coloured by `j.hue` with trailing wavy tentacles."
+    },
+    {
+      "name": "driftJelly",
+      "sig": "driftJelly(j, w, h, dt, t)",
+      "does": "Make the jellyfish drift upward in pulses and sink back, wandering slowly sideways, staying in the tank."
+    },
+    {
+      "name": "paintPlankton",
+      "sig": "paintPlankton(ctx, w, h, t)",
+      "does": "A foreground layer of tiny drifting specks and a soft dark vignette for depth."
+    }
+  ]
+}
