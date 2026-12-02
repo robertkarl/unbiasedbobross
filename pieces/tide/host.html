@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#02040a;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the canvas, the tide and the frame loop. It never changes; the
+// model only supplies the functions it calls.
+const FNS = ["paintNightSky", "paintStars", "paintMilkyWay", "paintShootingStar", "paintSea", "paintHeadland", "paintDistantSwells", "paintCrestGlow", "paintWaveCrests", "paintBreakers", "paintDrySand", "paintWetSand", "paintWash", "paintSparkles", "paintFootprints", "paintFish", "paintPalms", "paintDuneGrass", "paintMist", "paintGrain"];
+BR.stub(FNS);
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+// Deterministic helpers so a layer drawn every frame does not flicker.
+function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => ((s = (s ^ (s << 13)) >>> 0, s = (s ^ (s >>> 17)) >>> 0, s = (s ^ (s << 5)) >>> 0) / 4294967296); }
+function hash1(i, seed) { let x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }
+function noise1(x, seed) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash1(i, seed) * (1 - u) + hash1(i + 1, seed) * u; }
+function ridge(x, seed) { return (noise1(x, seed) + 0.5 * noise1(x * 2.1, seed + 7) + 0.25 * noise1(x * 4.3, seed + 13)) / 1.75; }
+// The tide is shared so every layer agrees on where the water is.
+const HORIZON = 0.42, SHORE = 0.74, CRESTS = 6, PACE = 0.05;
+// Crest k rolls from the horizon to the shore and starts again; power is 0 far out, 1 as it breaks.
+function crest(k, t, h) { const p = (t * PACE + k / CRESTS) % 1; return { y: h * (HORIZON + 0.015 + (SHORE - HORIZON - 0.015) * p * p), power: p }; }
+// How far the wash has run up the sand (0 drained, 1 full reach); it surges each time a crest breaks.
+function surge(t) { const q = (t * PACE * CRESTS) % 1; return q < 0.3 ? Math.sin(q / 0.3 * Math.PI / 2) : Math.cos((q - 0.3) / 0.7 * Math.PI / 2); }
+function washLine(x, t, w, h) { return h * (SHORE + 0.015 + 0.1 * surge(t) * (0.65 + 0.35 * noise1(x / w * 5, Math.floor(t * PACE * CRESTS))) + 0.012 * noise1(x * 0.012 + t * 0.15, 3)); }
+function draw(name, ...args) { ctx.save(); BR.call(name, ctx, ...args); ctx.restore(); }
+
+let w = 0, h = 0, t = 0, last = performance.now();
+function size() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+addEventListener('resize', size); size();
+function frame(now) {
+  t += Math.min((now - last) / 1000, 1 / 30); last = now;
+  ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, w, h);
+  for (const n of FNS) draw(n, w, h, t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

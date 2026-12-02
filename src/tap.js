@@ -25,7 +25,9 @@ function anthropicHandler(emit) {
   const open = new Map(); // block index -> tool id
   return {
     event(j) {
-      if (j.type === 'content_block_start' && j.content_block?.type === 'thinking') emit({ type: 'ponder', tokens: 0 });
+      if (j.type === 'message_delta' && ['max_tokens', 'model_context_window_exceeded'].includes(j.delta?.stop_reason)) emit({ type: 'interrupted', reason: 'length' });
+      else if (j.type === 'error') emit({ type: 'interrupted', reason: 'error' });
+      else if (j.type === 'content_block_start' && j.content_block?.type === 'thinking') emit({ type: 'ponder', tokens: 0 });
       else if (j.type === 'content_block_start' && j.content_block?.type === 'tool_use') {
         const id = j.content_block.id || `tool-${j.index}`;
         open.set(j.index, id);
@@ -60,6 +62,7 @@ function openaiHandler(emit) {
   };
   return {
     event(j) {
+      if (j.error) return emit({ type: 'interrupted', reason: 'error' });
       const choice = j.choices?.[0];
       if (!choice) return;
       const d = choice.delta || {};
@@ -75,7 +78,10 @@ function openaiHandler(emit) {
         }
         if (tc.function?.arguments) emit({ type: 'tool_delta', id: open.get(idx), json: tc.function.arguments });
       }
-      if (choice.finish_reason) end();
+      if (choice.finish_reason) {
+        end();
+        if (choice.finish_reason === 'length') emit({ type: 'interrupted', reason: 'length' });
+      }
     },
     end,
   };

@@ -1,0 +1,78 @@
+{
+  "name": "fluid",
+  "title": "Ink in Water",
+  "entry": "fluid.js",
+  "source": "beautifulprompts/navier-stokes-prompt.txt",
+  "functions": [
+    {
+      "name": "paintDye",
+      "sig": "paintDye(img, f)",
+      "does": "Turn the dye into pixels: for each cell write `r, g, b` into `img.data`, scaled to 0-255 with a soft curve (for example `255 * (1 - Math.exp(-1.6 * x))`) so dense dye glows instead of clipping."
+    },
+    {
+      "name": "drawNozzle",
+      "sig": "drawNozzle(ctx, px, py, n, t)",
+      "does": "Draw a nozzle at pixel `px, py`: a small ring in its current colour with a short line pointing along `n.dx, n.dy`."
+    },
+    {
+      "name": "injectDye",
+      "sig": "injectDye(f, nozzles, dt)",
+      "does": "For each nozzle add its colour to `r, g, b` in the cells within `radius`, strongest at the centre, about 16 units per second."
+    },
+    {
+      "name": "advectDye",
+      "sig": "advectDye(f, dt)",
+      "does": "Carry the dye with the flow, semi-Lagrangian: for each cell, `r = sample(f.r0, i - dt * u, j - dt * v)`, and the same for `g` and `b`."
+    },
+    {
+      "name": "fadeDye",
+      "sig": "fadeDye(f, dt)",
+      "does": "Let the dye thin out slowly: multiply `r, g, b` by about `1 - 0.1 * dt` so the tank never saturates."
+    },
+    {
+      "name": "injectForce",
+      "sig": "injectForce(f, nozzles, dt)",
+      "does": "For each nozzle push the fluid: add about `160 * dt` cells/s along `dx, dy` to `u, v` in the cells within `radius`."
+    },
+    {
+      "name": "advectVelocity",
+      "sig": "advectVelocity(f, dt)",
+      "does": "Let the flow carry itself: `u = sample(f.u0, i - dt * u0, j - dt * v0)` and likewise `v` from `f.v0`."
+    },
+    {
+      "name": "computeDivergence",
+      "sig": "computeDivergence(f)",
+      "does": "Fill `f.div` for every fluid cell with how much the flow is squeezing or spreading there."
+    },
+    {
+      "name": "solvePressure",
+      "sig": "solvePressure(f)",
+      "does": "Solve for the pressure in `f.p` that cancels the divergence: 24 Jacobi or Gauss-Seidel sweeps, starting from last frame's `p`, copying edge values into the border cells after each sweep."
+    },
+    {
+      "name": "subtractGradient",
+      "sig": "subtractGradient(f)",
+      "does": "Subtract the pressure gradient from `u, v` so the flow neither piles up nor thins out; this is what makes it swirl."
+    },
+    {
+      "name": "setBounds",
+      "sig": "setBounds(f)",
+      "does": "Solid walls: on the left and right edges set `u` in the border and edge cells so nothing flows through (negate into the border), the same for `v` on the top and bottom."
+    },
+    {
+      "name": "computeCurl",
+      "sig": "computeCurl(f)",
+      "does": "Fill `f.curl` with the spin of the flow: `0.5 * (v[right] - v[left] - u[down] + u[up])`."
+    },
+    {
+      "name": "confineVorticity",
+      "sig": "confineVorticity(f, dt)",
+      "does": "Vorticity confinement: find the gradient of `|curl|`, normalise it, and push `u, v` sideways to it in proportion to the curl (strength about 6), so fine swirls do not blur away."
+    },
+    {
+      "name": "paintSheen",
+      "sig": "paintSheen(ctx, w, h, t)",
+      "does": "A finishing layer: a soft dark vignette and a faint glassy highlight across the top of the tank."
+    }
+  ]
+}

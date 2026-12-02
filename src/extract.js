@@ -65,7 +65,40 @@ function unitOf(node, src) {
   }
 }
 
-// -> { units: [{name, kind, code}], painting: name of the declaration in progress | null }
+// The function still being written, cut back to its last finished statement and
+// closed by hand. Installing these lets a long function appear stroke by stroke
+// instead of all at once when its final brace arrives.
+function strokeOf(tail) {
+  const m = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*(?:export\s+)?(function\s+([A-Za-z_$][\w$]*)\s*\()/.exec(tail);
+  if (!m) return null;
+  const start = m[0].length - m[1].length;
+  const body = tail.slice(start);
+  const cuts = [];
+  let depth = 0;
+  try {
+    const tok = acorn.tokenizer(body, { ...OPTS, sourceType: 'script' });
+    for (;;) {
+      const t = tok.getToken();
+      if (t.type === tt.eof) break;
+      if (t.type === tt.braceL || t.type === tt.dollarBraceL || t.type === tt.parenL || t.type === tt.bracketL) depth++;
+      else if (t.type === tt.braceR || t.type === tt.parenR || t.type === tt.bracketR) {
+        depth--;
+        if (depth === 1 && t.type === tt.braceR) cuts.push(t.end);
+      } else if (t.type === tt.semi && depth === 1) cuts.push(t.end);
+    }
+  } catch {}
+  for (let i = cuts.length - 1, tries = 0; i >= 0 && tries < 4; i--, tries++) {
+    const code = body.slice(0, cuts[i]) + '\n}';
+    try {
+      acorn.parse(code, { ...OPTS, sourceType: 'script' });
+      return { name: m[2], code };
+    } catch {}
+  }
+  return null;
+}
+
+// -> { units: [{name, kind, code}], painting: name of the declaration in progress | null,
+//      stroke: {name, code} | null   the unfinished function as far as it can run }
 export function extractUnits(src) {
   const { ast, end } = parsePrefix(src);
   const units = [];
@@ -75,5 +108,5 @@ export function extractUnits(src) {
   }
   const tail = src.slice(end);
   const m = /(?:function\s*\*?\s*|class\s+)([A-Za-z_$][\w$]*)\s*[({]/.exec(tail);
-  return { units, painting: m ? m[1] : null };
+  return { units, painting: m ? m[1] : null, stroke: strokeOf(tail) };
 }

@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#1e1e24;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the grid, the scan order and the frame loop. It never changes; the
+// model only supplies the functions it calls.
+const FNS = ["paintBackdrop", "buildWalls", "colorWall", "drawSpout", "pourSand", "colorSand", "fallSand", "slideSand", "pourWater", "colorWater", "fallWater", "spreadWater", "sinkSand", "pourAcid", "colorAcid", "flowAcid", "dissolve", "paintGloss"];
+BR.stub(FNS);
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+function draw(name, ...args) { ctx.save(); BR.call(name, ctx, ...args); ctx.restore(); }
+
+const W = 160, H = 100, EMPTY = 0, SAND = 1, WATER = 2, WALL = 3, ACID = 4;
+const grid = new Uint8Array(W * H);
+const stamp = new Uint32Array(W * H);   // tick in which a cell last changed: it will not be moved again that tick
+let tick = 1;
+const inside = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
+function get(x, y) { x |= 0; y |= 0; return inside(x, y) ? grid[x + y * W] : WALL; }
+function set(x, y, kind) { x |= 0; y |= 0; if (!inside(x, y)) return; grid[x + y * W] = kind & 7; stamp[x + y * W] = tick; }
+function swap(x1, y1, x2, y2) {
+  x1 |= 0; y1 |= 0; x2 |= 0; y2 |= 0;
+  if (!inside(x1, y1) || !inside(x2, y2)) return false;
+  const a = x1 + y1 * W, b = x2 + y2 * W, k = grid[a];
+  grid[a] = grid[b]; grid[b] = k; stamp[a] = stamp[b] = tick;
+  return true;
+}
+function coin() { return Math.random() < 0.5; }
+function rgb(r, g, b) { const c = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0); return (c(r) << 16) | (c(g) << 8) | c(b); }
+
+const off = document.createElement('canvas'); off.width = W; off.height = H;
+const octx = off.getContext('2d');
+const img = octx.createImageData(W, H);
+const COLOR = [null, 'colorSand', 'colorWater', 'colorWall', 'colorAcid'];
+const PRIMER = 0x5a5d66;                 // anything not yet coloured shows as grey underpainting
+const spouts = [{ kind: SAND, pour: 'pourSand', x: 0 }, { kind: WATER, pour: 'pourWater', x: 0 }, { kind: ACID, pour: 'pourAcid', x: 0 }];
+
+let w = 0, h = 0, t = 0, last = performance.now(), built = -1e9;
+function size() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+addEventListener('resize', size); size();
+function build() { built = t; BR.call('buildWalls'); }
+BR.onInstall('buildWalls', build);
+
+function step() {
+  tick++;
+  spouts[0].x = W * (0.28 + 0.1 * Math.sin(t * 0.21));
+  spouts[1].x = W * (0.62 + 0.12 * Math.sin(t * 0.17 + 2));
+  spouts[2].x = W * (0.5 + 0.38 * Math.sin(t * 0.09 + 4));
+  for (const s of spouts) BR.call(s.pour, s.x | 0, t);
+  // Bottom row first, so nothing falls the whole height in one tick; alternate the sweep so nothing leans.
+  for (let y = H - 1; y >= 0; y--) {
+    const ltr = (tick + y) & 1;
+    for (let n = 0; n < W; n++) {
+      const x = ltr ? n : W - 1 - n, i = x + y * W;
+      if (stamp[i] === tick) continue;
+      const k = grid[i];
+      if (k === SAND) BR.call('sinkSand', x, y) || BR.call('fallSand', x, y) || BR.call('slideSand', x, y);
+      else if (k === WATER) BR.call('fallWater', x, y) || BR.call('spreadWater', x, y);
+      else if (k === ACID) BR.call('dissolve', x, y) || BR.call('flowAcid', x, y);
+    }
+  }
+  // The bottom edge is open: whatever reaches it drains away.
+  for (let x = 0; x < W; x++) if (grid[x + (H - 1) * W] !== WALL) grid[x + (H - 1) * W] = EMPTY;
+  if (t - built > 40) build();           // repair what the acid ate
+}
+
+function frame(now) {
+  t += Math.min((now - last) / 1000, 1 / 30); last = now;
+  step();
+  ctx.fillStyle = '#1e1e24'; ctx.fillRect(0, 0, w, h);
+  draw('paintBackdrop', w, h, t);
+  const d = img.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const k = grid[i], o = i * 4;
+    if (k === EMPTY || k > ACID) { d[o + 3] = 0; continue; }
+    let c = BR.call(COLOR[k], x, y, t);
+    if (!Number.isFinite(c)) c = PRIMER;
+    d[o] = (c >> 16) & 255; d[o + 1] = (c >> 8) & 255; d[o + 2] = c & 255; d[o + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, 0, 0, w, h);
+  for (const s of spouts) draw('drawSpout', (s.x + 0.5) / W * w, 0, s.kind, t);
+  draw('paintGloss', w, h, t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

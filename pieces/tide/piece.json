@@ -1,0 +1,108 @@
+{
+  "name": "tide",
+  "title": "The Glowing Tide",
+  "entry": "tide.js",
+  "source": "beautifulprompts/biowaves-prompt.txt",
+  "functions": [
+    {
+      "name": "paintNightSky",
+      "sig": "paintNightSky(ctx, w, h, t)",
+      "does": "Fill the sky down to the horizon with a gradient from black overhead to deep navy, with a faint green-blue airglow just above the horizon."
+    },
+    {
+      "name": "paintStars",
+      "sig": "paintStars(ctx, w, h, t)",
+      "does": "About 250 stars of varied size and brightness in the sky, twinkling gently with `t`."
+    },
+    {
+      "name": "paintMilkyWay",
+      "sig": "paintMilkyWay(ctx, w, h, t)",
+      "does": "The soft arch of the Milky Way: a diagonal band of faint haze and many tiny dim specks."
+    },
+    {
+      "name": "paintShootingStar",
+      "sig": "paintShootingStar(ctx, w, h, t)",
+      "does": "Every eight seconds or so, a short bright streak crosses part of the sky and fades."
+    },
+    {
+      "name": "paintSea",
+      "sig": "paintSea(ctx, w, h, t)",
+      "does": "The sea from the horizon to the shore: near-black navy, a touch lighter toward the horizon."
+    },
+    {
+      "name": "paintHeadland",
+      "sig": "paintHeadland(ctx, w, h, t)",
+      "does": "A near-black rocky headland rising from the horizon on the right third, outline from `ridge`."
+    },
+    {
+      "name": "paintDistantSwells",
+      "sig": "paintDistantSwells(ctx, w, h, t)",
+      "does": "Far out near the horizon, a few short thin lines that catch a faint flash of blue now and then."
+    },
+    {
+      "name": "paintCrestGlow",
+      "sig": "paintCrestGlow(ctx, w, h, t)",
+      "does": "Under each of the six crests, a wide soft band of blue light, stronger as `power` rises."
+    },
+    {
+      "name": "paintWaveCrests",
+      "sig": "paintWaveCrests(ctx, w, h, t)",
+      "does": "Each crest as a thin bright cyan line across the water, wavering along its length, brightness from `power`."
+    },
+    {
+      "name": "paintBreakers",
+      "sig": "paintBreakers(ctx, w, h, t)",
+      "does": "Where a crest has `power` above 0.8, blazing electric-blue foam: a ragged row of bright blobs along it."
+    },
+    {
+      "name": "paintDrySand",
+      "sig": "paintDrySand(ctx, w, h, t)",
+      "does": "The beach below `0.74 * h`: silver-grey starlit sand, darker toward the bottom, with fine speckle."
+    },
+    {
+      "name": "paintWetSand",
+      "sig": "paintWetSand(ctx, w, h, t)",
+      "does": "Between the shore and `washLine`, sand wet like a dark mirror, catching a soft blue sheen that follows `surge(t)`."
+    },
+    {
+      "name": "paintWash",
+      "sig": "paintWash(ctx, w, h, t)",
+      "does": "The thin sheet of water from the shore to `washLine`: translucent blue, with a bright glowing lip at its edge."
+    },
+    {
+      "name": "paintSparkles",
+      "sig": "paintSparkles(ctx, w, h, t)",
+      "does": "Hundreds of tiny blue points inside the wash that wink on as it surges and out as it drains."
+    },
+    {
+      "name": "paintFootprints",
+      "sig": "paintFootprints(ctx, w, h, t)",
+      "does": "A line of footprints across the sand; the ones the wash is covering flicker with blue sparks."
+    },
+    {
+      "name": "paintFish",
+      "sig": "paintFish(ctx, w, h, t)",
+      "does": "Now and then a small fish darts through the shallows just above the shore, leaving a short glowing trail."
+    },
+    {
+      "name": "paintPalms",
+      "sig": "paintPalms(ctx, w, h, t)",
+      "does": "Two leaning palm silhouettes at the left edge, fronds swaying slowly in the breeze."
+    },
+    {
+      "name": "paintDuneGrass",
+      "sig": "paintDuneGrass(ctx, w, h, t)",
+      "does": "Tufts of dune grass along the bottom edge, near-black blades bending with the wind."
+    },
+    {
+      "name": "paintMist",
+      "sig": "paintMist(ctx, w, h, t)",
+      "does": "A thin low mist drifting along the shore, a few wide very faint bands."
+    },
+    {
+      "name": "paintGrain",
+      "sig": "paintGrain(ctx, w, h, t)",
+      "does": "A soft dark vignette and a faint film grain over everything."
+    }
+  ]
+}

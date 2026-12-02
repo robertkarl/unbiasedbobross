@@ -1,0 +1,157 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#dfe7ee;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the voxel grid, the camera and the frame loop. It never changes; the
+// model only supplies the functions it calls. `build...` functions fill the grid and are
+// replayed from an empty grid whenever any of them changes; `paint...` functions draw
+// on the 2D canvas every frame.
+const FNS = ["paintSky", "buildGround", "buildPond", "buildPath", "buildPlatform", "buildFirstStorey", "buildFirstRoof", "buildSecondStorey", "buildSecondRoof", "buildThirdStorey", "buildThirdRoof", "buildSpire", "buildLanterns", "buildBridge", "buildCherryTrees", "buildPines", "buildBamboo", "buildRocks", "buildToriiGate", "buildFlowers", "buildFence", "paintPetals", "paintGlow", "paintVignette"];
+BR.stub(FNS);
+const BUILD = FNS.filter((n) => n.startsWith('build'));
+const UNDER = ['paintSky'];
+const OVER = FNS.filter((n) => n.startsWith('paint') && !UNDER.includes(n));
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+function draw(name, ...args) { ctx.save(); BR.call(name, ctx, ...args); ctx.restore(); }
+
+const NX = 64, NY = 48, NZ = 64;          // x east, y up, z south
+const grid = new Uint16Array(NX * NY * NZ); // 0 = air, else palette index
+const at = (x, y, z) => x + NX * (z + NZ * y);
+const inside = (x, y, z) => x >= 0 && x < NX && y >= 0 && y < NY && z >= 0 && z < NZ;
+let dirty = true;
+
+// ---- colours ----
+const palette = [null];                    // index -> [r, g, b]
+const styles = [null];                     // index -> 9 css strings: 3 faces x 3 grain levels
+const colorIndex = new Map();
+const probe = document.createElement('canvas').getContext('2d');
+function parse(c) {
+  if (typeof c === 'number') return [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  probe.fillStyle = '#000'; probe.fillStyle = String(c);
+  const s = probe.fillStyle;
+  if (s[0] === '#') return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+  const m = s.match(/[\d.]+/g) || [0, 0, 0];
+  return [+m[0], +m[1], +m[2]];
+}
+const FACE = [1.0, 0.8, 0.62], GRAIN = [0.94, 1.0, 1.06];   // top, south, east
+function idx(c) {
+  let i = colorIndex.get(c);
+  if (i) return i;
+  if (palette.length > 60000) return 1;
+  const rgb = parse(c);
+  i = palette.length; palette.push(rgb);
+  const s = [];
+  for (const f of FACE) for (const g of GRAIN) s.push(`rgb(${rgb.map((v) => Math.min(255, v * f * g) | 0).join(',')})`);
+  styles.push(s); colorIndex.set(c, i);
+  return i;
+}
+function mix(a, b, k) {
+  const p = parse(a), q = parse(b);
+  k = k < 0 ? 0 : k > 1 ? 1 : k;
+  return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+
+// ---- what the model builds with ----
+function vox(x, y, z, color) {
+  x = Math.round(x); y = Math.round(y); z = Math.round(z);
+  if (!inside(x, y, z)) return;
+  grid[at(x, y, z)] = color == null ? 0 : idx(color);
+  dirty = true;
+}
+function box(x0, y0, z0, x1, y1, z1, color) {
+  const lo = (a, b) => Math.round(Math.min(a, b)), hi = (a, b) => Math.round(Math.max(a, b));
+  for (let y = lo(y0, y1); y <= hi(y0, y1); y++) for (let z = lo(z0, z1); z <= hi(z0, z1); z++) for (let x = lo(x0, x1); x <= hi(x0, x1); x++) vox(x, y, z, color);
+}
+function ring(cx, y, cz, half, color) {    // hollow square outline, one voxel thick
+  for (let i = -half; i <= half; i++) { vox(cx + i, y, cz - half, color); vox(cx + i, y, cz + half, color); vox(cx - half, y, cz + i, color); vox(cx + half, y, cz + i, color); }
+}
+function disc(cx, y, cz, r, color) {       // flat filled circle
+  for (let z = Math.floor(cz - r); z <= Math.ceil(cz + r); z++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if ((x - cx) ** 2 + (z - cz) ** 2 <= r * r + 0.3) vox(x, y, z, color);
+}
+function ball(cx, cy, cz, r, color) {      // filled sphere
+  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let z = Math.floor(cz - r); z <= Math.ceil(cz + r); z++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if ((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= r * r + 0.3) vox(x, y, z, color);
+}
+function topAt(x, z) {                       // y of the highest voxel in a column, -1 if empty
+  x = Math.round(x); z = Math.round(z);
+  if (!inside(x, 0, z)) return -1;
+  for (let y = NY - 1; y >= 0; y--) if (grid[at(x, y, z)]) return y;
+  return -1;
+}
+function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => ((s = (s ^ (s << 13)) >>> 0, s = (s ^ (s >>> 17)) >>> 0, s = (s ^ (s << 5)) >>> 0) / 4294967296); }
+
+// ---- camera: orthographic, looking from the south-east, swaying slowly ----
+let w = 0, h = 0, t = 0, last = performance.now();
+let S = 6, cyaw = 1, syaw = 0, ox = 0, oy = 0;
+const PITCH = 0.56, SP = Math.sin(PITCH), CP = Math.cos(PITCH);
+function size() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+addEventListener('resize', size); size();
+function aim() {
+  const yaw = Math.PI / 4 + 0.3 * Math.sin(t * 0.13);
+  cyaw = Math.cos(yaw); syaw = Math.sin(yaw);
+  S = Math.min(w / 96, h / 84);
+  ox = w / 2; oy = h * 0.5 + 15 * S * CP;
+}
+function project(x, y, z) {
+  const dx = x - NX / 2, dz = z - NZ / 2;
+  return { x: ox + (dx * cyaw - dz * syaw) * S, y: oy + ((dx * syaw + dz * cyaw) * SP - y * CP) * S };
+}
+
+// ---- exposed faces, in an order that is back-to-front for any camera in the south-east quadrant ----
+let faces = new Int32Array(0), nFaces = 0;
+function mesh() {
+  const out = [];
+  for (let x = 0; x < NX; x++) for (let z = 0; z < NZ; z++) for (let y = 0; y < NY; y++) {
+    const c = grid[at(x, y, z)];
+    if (!c) continue;
+    const m = (y === NY - 1 || !grid[at(x, y + 1, z)] ? 1 : 0) | (z === NZ - 1 || !grid[at(x, y, z + 1)] ? 2 : 0) | (x === NX - 1 || !grid[at(x + 1, y, z)] ? 4 : 0);
+    if (m) out.push(x, y, z, c | (m << 16) | (((x * 7 + y * 13 + z * 29) % 3) << 20));
+  }
+  faces = Int32Array.from(out); nFaces = out.length / 4; dirty = false;
+}
+function quad(px, py, ux, uy, vx, vy) {
+  const e = 0.06;
+  ctx.beginPath();
+  ctx.moveTo(px - e * (ux + vx), py - e * (uy + vy));
+  ctx.lineTo(px + (1 + e) * ux - e * vx, py + (1 + e) * uy - e * vy);
+  ctx.lineTo(px + (1 + e) * (ux + vx), py + (1 + e) * (uy + vy));
+  ctx.lineTo(px - e * ux + (1 + e) * vx, py - e * uy + (1 + e) * vy);
+  ctx.fill();
+}
+function render() {
+  if (dirty) mesh();
+  const ex = cyaw * S, exy = syaw * SP * S, ez = -syaw * S, ezy = cyaw * SP * S, ey = -CP * S;
+  for (let i = 0; i < nFaces; i++) {
+    const x = faces[i * 4], y = faces[i * 4 + 1], z = faces[i * 4 + 2], f = faces[i * 4 + 3];
+    const st = styles[f & 0xffff], g = (f >> 20) & 3;
+    const dx = x - NX / 2, dz = z - NZ / 2;
+    const px = ox + dx * ex + dz * ez, py = oy + dx * exy + dz * ezy + y * ey;
+    if (f & 0x40000) { ctx.fillStyle = st[6 + g]; quad(px + ex, py + exy, ez, ezy, 0, ey); }
+    if (f & 0x20000) { ctx.fillStyle = st[3 + g]; quad(px + ez, py + ezy, ex, exy, 0, ey); }
+    if (f & 0x10000) { ctx.fillStyle = st[g]; quad(px, py + ey, ex, exy, ez, ezy); }
+  }
+}
+function plate() {                         // the empty base plate, so the stage reads before anything is built
+  const a = project(0, 0, 0), b = project(NX, 0, 0), c = project(NX, 0, NZ), d = project(0, 0, NZ);
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+  ctx.fillStyle = 'rgba(60,70,80,0.18)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(60,70,80,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function rebuild() { grid.fill(0); dirty = true; for (const n of BUILD) BR.call(n); }
+for (const n of BUILD) BR.onInstall(n, rebuild);
+
+function frame(now) {
+  t += Math.min((now - last) / 1000, 1 / 30); last = now;
+  aim();
+  ctx.fillStyle = '#dfe7ee'; ctx.fillRect(0, 0, w, h);
+  for (const n of UNDER) draw(n, w, h, t);
+  plate();
+  render();
+  for (const n of OVER) draw(n, w, h, t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

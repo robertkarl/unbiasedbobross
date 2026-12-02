@@ -80,6 +80,26 @@ test('studio: openai-style tool call stream', () => {
   assert.deepEqual(units, ['f']);
 });
 
+test('output limit survives reconnect and clears on the next painter request', () => {
+  for (const [flavor, frame] of [
+    ['openai', { choices: [{ delta: {}, finish_reason: 'length' }] }],
+    ['anthropic', { type: 'message_delta', delta: { stop_reason: 'max_tokens' } }],
+  ]) {
+    const studio = new Studio({ workdir: '/w', piece: { name: 'p', functions: [] } });
+    const events = [];
+    studio.on('event', e => events.push(e.type));
+    const stream = studio.openStream({ flavor, hasTools: true });
+    stream.chunk('data: ' + JSON.stringify(frame) + '\n\n');
+    stream.end();
+    assert.equal(studio.snapshot().interruption.reason, 'length');
+    studio.openStream({ flavor, hasTools: false }).end();
+    assert.equal(studio.snapshot().interruption.reason, 'length');
+    studio.openStream({ flavor, hasTools: true }).end();
+    assert.equal(studio.snapshot().interruption, null);
+    assert.deepEqual(events, ['interrupted', 'resumed']);
+  }
+});
+
 test('studio: content streamed before path lands on the entry file', async () => {
   const { Studio } = await import('../src/studio.js');
   const os = await import('node:os'); const fsm = await import('node:fs'); const pm = await import('node:path');
@@ -95,4 +115,58 @@ test('studio: content streamed before path lands on the entry file', async () =>
   d({ tool_calls: [{ index: 0, function: { arguments: 'function two() {}\\n","path":"a.js"}' } }] });
   s.end();
   assert.ok(early >= 1, 'first function extracted before the path arrived');
+});
+
+test('extract: an unfinished function is offered up to its last finished statement', () => {
+  const src = 'const A = 1;\n// sky\nfunction paint(ctx, o = {}) {\n  ctx.fillRect(0, 0, 9, 9);\n  for (let i = 0; i < 3; i++) { ctx.arc(i, i, 2, 0, 7); }\n  if (A) { ctx.fill(); } else { ctx.stroke(`a${A}}`); }\n  ctx.fi';
+  let prev = '';
+  const seen = [];
+  for (let i = 0; i <= src.length; i++) {
+    const { stroke, units } = extractUnits(src.slice(0, i));
+    if (!stroke || stroke.code === prev) continue;
+    prev = stroke.code;
+    assert.equal(stroke.name, 'paint');
+    assert.deepEqual(units.map((u) => u.name), ['A']);
+    new Function(stroke.code); // always a whole, runnable declaration
+    seen.push(stroke.code.split('\n').length);
+  }
+  assert.deepEqual(seen, [3, 4, 5, 5]); // fillRect; the loop; the if; the if with its else
+  assert.equal(extractUnits('function done() { return 1; }\n').stroke, null);
+});
+
+test('studio: strokes precede the finished unit and stop once it has landed', () => {
+  const run = (piece) => {
+    const studio = new Studio({ workdir: '/w', piece });
+    const events = [];
+    studio.on('event', (e) => (e.type === 'unit' || e.type === 'stroke') && events.push(`${e.type}:${e.name}`));
+    const write = (code) => {
+      const s = studio.openStream({ flavor: 'anthropic', hasTools: true, model: 'm' });
+      const text = sse(toolUse(0, 'Write', { file_path: '/w/a.js', content: code }, 3));
+      for (let i = 0; i < text.length; i += 9) { s.chunk(text.slice(i, i + 9)); studio.flush(); }
+      s.end();
+      studio.flush();
+    };
+    write('function one(c) {\n  c.a();\n  c.b();\n}\n');
+    write('function one(c) {\n  c.a();\n  c.z();\n}\n');
+    return events;
+  };
+  assert.deepEqual(run({ name: 'p', functions: [] }), ['stroke:one', 'stroke:one', 'unit:one', 'unit:one']);
+  assert.deepEqual(run({ name: 'p', functions: [], strokes: false }), ['unit:one', 'unit:one']);
+});
+
+test('pieces: manifest, spec and host name the same functions', async () => {
+  const fs = await import('node:fs');
+  const root = new URL('../pieces/', import.meta.url);
+  for (const name of fs.readdirSync(root).filter((n) => !n.startsWith('.'))) {
+    const read = (f) => fs.readFileSync(new URL(`${name}/${f}`, root), 'utf8');
+    const piece = JSON.parse(read('piece.json'));
+    const spec = read('SPEC.md');
+    const host = read('host.html');
+    assert.equal(piece.name, name);
+    assert.ok(spec.includes(`\`${piece.entry}\``), `${name}: spec names the entry file`);
+    for (const f of piece.functions) {
+      assert.ok(spec.includes(`\`${f.sig}\``), `${name}: spec lists ${f.sig}`);
+      assert.ok(new RegExp(`['"]${f.name}['"]`).test(host), `${name}: host stubs ${f.name}`);
+    }
+  }
 });

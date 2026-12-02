@@ -4,13 +4,15 @@
 window.BR = (() => {
   const hooks = {};
   const lastErr = {};
+  // Keep the latest implementation even if new strokes arrive while it is hidden.
+  const hidden = new Map();
+  function noop() {}
+  noop.__stub = true;
 
   function stub(names) {
     for (const n of names) {
       if (typeof window[n] === 'function') continue;
-      const f = function () {};
-      f.__stub = true;
-      window[n] = f;
+      window[n] = noop;
     }
   }
 
@@ -39,11 +41,28 @@ window.BR = (() => {
 
   addEventListener('message', (ev) => {
     const m = ev.data;
-    if (!m || m.br !== 'install') return;
+    if (ev.source !== parent || !m) return;
+    if (m.br === 'visibility') {
+      if (m.visible === !hidden.has(m.name)) return;
+      if (m.visible) {
+        window[m.name] = hidden.get(m.name);
+        hidden.delete(m.name);
+      } else {
+        hidden.set(m.name, window[m.name]);
+        window[m.name] = noop;
+      }
+      for (const h of hooks[m.name] || []) h();
+      return;
+    }
+    if (m.br !== 'install') return;
     try {
       (0, eval)(m.code);
+      if (hidden.has(m.name)) {
+        hidden.set(m.name, window[m.name]);
+        window[m.name] = noop;
+      }
       parent.postMessage({ br: 'installed', name: m.name }, '*');
-      for (const h of hooks[m.name] || []) h();
+      if (!hidden.has(m.name)) for (const h of hooks[m.name] || []) h();
     } catch (e) {
       report(m.name || '(statement)', e);
     }

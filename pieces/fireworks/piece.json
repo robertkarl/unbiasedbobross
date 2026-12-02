@@ -1,0 +1,103 @@
+{
+  "name": "fireworks",
+  "title": "Fireworks Over the River",
+  "entry": "fireworks.js",
+  "source": "beautifulprompts/fireworks-prompt.txt",
+  "functions": [
+    {
+      "name": "paintNight",
+      "sig": "paintNight(ctx, w, h, t)",
+      "does": "Paint the night each frame with a translucent dark blue-black fill, so everything bright leaves a fading trail."
+    },
+    {
+      "name": "paintSkyline",
+      "sig": "paintSkyline(ctx, w, h, t)",
+      "does": "A black city silhouette standing on the ground line with small warm lit windows, and the dark river below it. Opaque, repainted every frame."
+    },
+    {
+      "name": "drawRocket",
+      "sig": "drawRocket(ctx, r, t)",
+      "does": "Draw one rocket: a small bright head coloured by `r.hue` with a short flickering tail below it."
+    },
+    {
+      "name": "flyRocket",
+      "sig": "flyRocket(r, dt)",
+      "does": "Move the rocket by its velocity, let gravity (about 300 px/s²) slow its climb, and add a slight sideways wobble."
+    },
+    {
+      "name": "drawFlash",
+      "sig": "drawFlash(ctx, f)",
+      "does": "The flash of a burst: a soft round glow at `f.x, f.y` that swells and fades as `f.age` goes 0 to 0.6."
+    },
+    {
+      "name": "burstPeony",
+      "sig": "burstPeony(b, add)",
+      "does": "The classic round burst: about 100 sparks in every direction at speeds up to 260 px/s, hue near `b.hue`."
+    },
+    {
+      "name": "drawSpark",
+      "sig": "drawSpark(ctx, s)",
+      "does": "Draw one spark as a small bright dot coloured by `s.hue`, shrinking and dimming as `s.life / s.max` falls."
+    },
+    {
+      "name": "flySpark",
+      "sig": "flySpark(s, dt)",
+      "does": "Move the spark by its velocity, pull it down with gravity (about 90 px/s²) and slow it with air drag."
+    },
+    {
+      "name": "drawTrail",
+      "sig": "drawTrail(ctx, s)",
+      "does": "A short faint streak behind the spark, drawn back along its velocity."
+    },
+    {
+      "name": "burstRing",
+      "sig": "burstRing(b, add)",
+      "does": "A burst in two flat concentric rings: sparks evenly spaced around a circle, the inner ring a contrasting hue."
+    },
+    {
+      "name": "burstWillow",
+      "sig": "burstWillow(b, add)",
+      "does": "A golden willow: slow sparks (hue 35 to 50) that live up to 3 s and droop in long arcs."
+    },
+    {
+      "name": "burstHeart",
+      "sig": "burstHeart(b, add)",
+      "does": "A burst whose sparks fly out in the outline of a heart, pink to red."
+    },
+    {
+      "name": "reflectSpark",
+      "sig": "reflectSpark(ctx, s, h)",
+      "does": "The spark mirrored in the river: a faint dot at `2 * 0.86 * h - s.y`, stretched a little sideways."
+    },
+    {
+      "name": "drawFountain",
+      "sig": "drawFountain(ctx, f, t)",
+      "does": "Draw a ground fountain at `f.x, f.y`: a small dark cone with a glowing mouth coloured by `f.hue`."
+    },
+    {
+      "name": "sprayFountain",
+      "sig": "sprayFountain(f, add, dt, t)",
+      "does": "Generate sparks: about 60 a second, shot upward in a narrow swaying fan at 200 to 380 px/s, living about 1.2 s, hue near `f.hue`."
+    },
+    {
+      "name": "drawSink",
+      "sig": "drawSink(ctx, k, t)",
+      "does": "Draw the sink at `k.x, k.y`: a dark disc with a few thin violet rings spinning around it out to `k.r`."
+    },
+    {
+      "name": "pullSink",
+      "sig": "pullSink(s, k, dt)",
+      "does": "Sparks within `2 * k.r` of the sink are pulled toward it and swirled around it; within 14 px they are swallowed (`s.life = 0`)."
+    },
+    {
+      "name": "blowWind",
+      "sig": "blowWind(s, t, dt)",
+      "does": "A gusting sideways wind: nudge `s.vx` by a slowly changing amount that depends on `t` and the height `s.y`."
+    },
+    {
+      "name": "paintGlow",
+      "sig": "paintGlow(ctx, w, h, sparks, t)",
+      "does": "Light the sky and the river: a very faint wash over the canvas whose strength follows the number of sparks."
+    }
+  ]
+}

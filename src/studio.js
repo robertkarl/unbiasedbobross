@@ -30,10 +30,12 @@ export class Studio extends EventEmitter {
     this.units = new Map(); // key -> {hash, name, kind, code}
     this.order = []; // unit keys in landing order
     this.painting = null;
+    this.stroke = null; // hash of the last partial function sent
     this.narration = [];
     this.model = null;
     this.startedAt = null;
     this.finishedAt = null;
+    this.interruption = null;
     this.dirty = new Set();
     this.timer = null;
     this.streamSeq = 0;
@@ -56,8 +58,10 @@ export class Studio extends EventEmitter {
       type: 'snapshot',
       piece: this.piece,
       model: this.model,
-      elapsed: this.startedAt ? (this.finishedAt || Date.now()) - this.startedAt : null,
+      startedAt: this.startedAt,
+      elapsed: this.startedAt ? (this.interruption?.at || this.finishedAt || Date.now()) - this.startedAt : null,
       finished: !!this.finishedAt,
+      interruption: this.interruption,
       files: [...this.files].map(([abs, f]) => ({ file: this.rel(abs), ...f })),
       units: this.order.map((k) => this.units.get(k)),
       painting: this.painting,
@@ -76,6 +80,10 @@ export class Studio extends EventEmitter {
     this.#tapeWrite({ kind: 'open', sid, meta });
     // Agents fire side requests (titles, summaries); only tool-bearing ones are the painter.
     const live = meta.hasTools;
+    if (live && this.interruption) {
+      this.interruption = null;
+      this.#broadcast({ type: 'resumed' });
+    }
     if (live && meta.model && meta.model !== this.model) {
       this.model = meta.model;
       this.#broadcast({ type: 'meta', model: this.model });
@@ -84,7 +92,11 @@ export class Studio extends EventEmitter {
     let pondered = 0;
     const tap = createTap(meta.flavor, (ev) => {
       if (!live) return;
-      if (ev.type === 'say') this.#say(ev.kind, ev.text);
+      if (ev.type === 'interrupted') {
+        this.flush();
+        this.interruption = { reason: ev.reason, at: Date.now() };
+        this.#broadcast({ type: 'interrupted', ...this.interruption });
+      } else if (ev.type === 'say') this.#say(ev.kind, ev.text);
       else if (ev.type === 'ponder') this.#broadcast({ type: 'ponder', tokens: (pondered += ev.tokens) });
       else if (ev.type === 'tool_start') calls.set(ev.id, this.#toolCall(ev.name));
       else if (ev.type === 'tool_delta') calls.get(ev.id)?.feed(ev.json);
@@ -197,7 +209,7 @@ export class Studio extends EventEmitter {
       const file = this.rel(abs);
       this.#broadcast({ type: 'file', file, ...f });
       if (!EXTRACTABLE.test(abs) || f.hold) continue;
-      const { units, painting } = extractUnits(f.text);
+      const { units, painting, stroke } = extractUnits(f.text);
       for (const u of units) {
         const h = hash(u.code);
         const key = u.name || `statement:${h}`;
@@ -207,6 +219,15 @@ export class Studio extends EventEmitter {
         this.units.set(key, unit);
         if (!prev) this.order.push(key);
         this.#broadcast({ type: 'unit', ...unit });
+      }
+      // A function seen for the first time also runs half-written; a rewrite of one
+      // that already works waits for its closing brace.
+      if (f.writing && stroke && this.piece?.strokes !== false && !this.units.has(stroke.name)) {
+        const h = hash(stroke.code);
+        if (h !== this.stroke) {
+          this.stroke = h;
+          this.#broadcast({ type: 'stroke', name: stroke.name, code: stroke.code, file });
+        }
       }
       const now = f.writing ? painting : null;
       if (now !== this.painting) {
@@ -220,7 +241,7 @@ export class Studio extends EventEmitter {
   finish() {
     this.flush();
     this.finishedAt = Date.now();
-    this.#broadcast({ type: 'done' });
+    if (!this.interruption) this.#broadcast({ type: 'done' });
     this.tape?.end();
   }
 

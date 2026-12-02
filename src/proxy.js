@@ -66,7 +66,7 @@ export function startProxy({ port, upstream, studio, eager = true }) {
       );
       preq.on('error', (e) => {
         if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain' });
-        res.end(`bobross proxy: ${e.code || ''} ${e.message}`);
+        res.end(`unbiasedbobross proxy: ${e.code || ''} ${e.message}`);
       });
       res.on('close', () => {
         if (!res.writableEnded) preq.destroy();

@@ -1,0 +1,98 @@
+{
+  "name": "sand",
+  "title": "Falling Sand",
+  "entry": "sand.js",
+  "source": "beautifulprompts/luke-sand-physics-prompt.txt",
+  "functions": [
+    {
+      "name": "paintBackdrop",
+      "sig": "paintBackdrop(ctx, w, h, t)",
+      "does": "Paint behind the grid: deep charcoal with a soft lighter glow toward the centre."
+    },
+    {
+      "name": "buildWalls",
+      "sig": "buildWalls()",
+      "does": "Lay out the box with `set(x, y, WALL)`: a funnel under the sand spout, a few slanted ledges, two open cups that catch and overflow, and a floor at row `H - 2` with two gaps. Only ever set `WALL`."
+    },
+    {
+      "name": "colorWall",
+      "sig": "colorWall(x, y, t)",
+      "does": "Slate grey with a faint brick-like pattern from `x` and `y`."
+    },
+    {
+      "name": "drawSpout",
+      "sig": "drawSpout(ctx, px, py, kind, t)",
+      "does": "Draw a small nozzle hanging from the top edge at pixel `px, py`, tinted by what it pours (`kind` is `SAND`, `WATER` or `ACID`)."
+    },
+    {
+      "name": "pourSand",
+      "sig": "pourSand(x, t)",
+      "does": "Drop sand: set two or three `SAND` cells in rows 1-2 around column `x`, only into `EMPTY` cells."
+    },
+    {
+      "name": "colorSand",
+      "sig": "colorSand(x, y, t)",
+      "does": "Rich gold with per-grain variation in brightness from `x` and `y`."
+    },
+    {
+      "name": "fallSand",
+      "sig": "fallSand(x, y)",
+      "does": "If the cell below is `EMPTY`, swap down into it."
+    },
+    {
+      "name": "slideSand",
+      "sig": "slideSand(x, y)",
+      "does": "If blocked below, slide diagonally down-left or down-right into an `EMPTY` cell, trying a `coin()`-chosen side first."
+    },
+    {
+      "name": "pourWater",
+      "sig": "pourWater(x, t)",
+      "does": "Pour water: set two `WATER` cells in rows 1-2 around column `x`, only into `EMPTY` cells."
+    },
+    {
+      "name": "colorWater",
+      "sig": "colorWater(x, y, t)",
+      "does": "Vibrant blue with a slow shimmer from `t`, lighter where the cell above is `EMPTY` (the surface)."
+    },
+    {
+      "name": "fallWater",
+      "sig": "fallWater(x, y)",
+      "does": "Fall straight down into `EMPTY`; if blocked, flow diagonally down-left or down-right, `coin()` side first."
+    },
+    {
+      "name": "spreadWater",
+      "sig": "spreadWater(x, y)",
+      "does": "If it cannot fall, move one cell sideways into `EMPTY`, `coin()` side first, so water levels out."
+    },
+    {
+      "name": "sinkSand",
+      "sig": "sinkSand(x, y)",
+      "does": "If the cell below a sand grain is `WATER` or `ACID`, swap with it so sand sinks and the liquid rises."
+    },
+    {
+      "name": "pourAcid",
+      "sig": "pourAcid(x, t)",
+      "does": "Drip acid sparingly: about one frame in four, set one `ACID` cell in row 1 at column `x` if `EMPTY`."
+    },
+    {
+      "name": "colorAcid",
+      "sig": "colorAcid(x, y, t)",
+      "does": "Glowing neon green that pulses with `t`."
+    },
+    {
+      "name": "flowAcid",
+      "sig": "flowAcid(x, y)",
+      "does": "Acid moves like water: down, else diagonally down, else one cell sideways, `coin()` side first."
+    },
+    {
+      "name": "dissolve",
+      "sig": "dissolve(x, y)",
+      "does": "If a neighbour (below, left, right or above) is `SAND` or `WALL`, then one time in four set both that cell and this one to `EMPTY`."
+    },
+    {
+      "name": "paintGloss",
+      "sig": "paintGloss(ctx, w, h, t)",
+      "does": "A finishing layer over the grid: faint scanlines and a soft dark vignette."
+    }
+  ]
+}

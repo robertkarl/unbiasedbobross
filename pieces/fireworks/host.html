@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#05060d;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the canvas, the data and the frame loop. It never changes; the
+// model only supplies the functions it calls.
+const FNS = ["paintNight", "paintSkyline", "drawRocket", "flyRocket", "drawFlash", "burstPeony", "drawSpark", "flySpark", "drawTrail", "burstRing", "burstWillow", "burstHeart", "reflectSpark", "drawFountain", "sprayFountain", "drawSink", "pullSink", "blowWind", "paintGlow"];
+BR.stub(FNS);
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => ((s = (s ^ (s << 13)) >>> 0, s = (s ^ (s >>> 17)) >>> 0, s = (s ^ (s << 5)) >>> 0) / 4294967296); }
+function draw(name, ...args) { ctx.save(); BR.call(name, ctx, ...args); ctx.restore(); }
+
+const GROUND = 0.86, MAX_SPARKS = 2200;
+const BURSTS = ['burstPeony', 'burstRing', 'burstWillow', 'burstHeart'];
+const S = { rockets: [], sparks: [], flashes: [], fountains: [], sink: { x: 0, y: 0, r: 90 }, w: 0, h: 0, t: 0 };
+function size() {
+  S.w = canvas.width = innerWidth; S.h = canvas.height = innerHeight;
+  S.fountains = [{ x: S.w * 0.22, y: S.h * GROUND, hue: 38 }, { x: S.w * 0.78, y: S.h * GROUND, hue: 190 }];
+}
+addEventListener('resize', size); size();
+// Sparks are born at a fixed point; the model only chooses velocity, colour and lifetime.
+function adder(x, y) {
+  return (vx, vy, hue, life) => {
+    if (S.sparks.length >= MAX_SPARKS || !Number.isFinite(vx + vy + hue + life) || life <= 0) return;
+    life = Math.min(life, 6);
+    S.sparks.push({ x, y, vx, vy, hue, life, max: life });
+  };
+}
+function launch(x, apex) {
+  S.rockets.push({ x, y: S.h * GROUND, vx: (Math.random() - 0.5) * 50, vy: -S.h * (0.75 + Math.random() * 0.2), apex, hue: Math.random() * 360, age: 0 });
+}
+let burstNo = 0;
+function burst(r) {
+  S.flashes.push({ x: r.x, y: r.y, hue: r.hue, age: 0 });
+  const live = BURSTS.filter((n) => BR.isLive(n));
+  if (live.length) BR.call(live[burstNo++ % live.length], { x: r.x, y: r.y, hue: r.hue }, adder(r.x, r.y));
+}
+addEventListener('pointerdown', (e) => launch(e.clientX, Math.min(e.clientY, S.h * 0.7)));
+
+let last = performance.now(), launchIn = 0.3;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 30); last = now; S.t += dt;
+  const { w, h, t } = S;
+  if (BR.isLive('paintNight')) draw('paintNight', w, h, t);
+  else { ctx.fillStyle = '#05060d'; ctx.fillRect(0, 0, w, h); }
+
+  // Until rockets can fly, only a handful wait on the ground.
+  if ((launchIn -= dt) < 0) { launchIn = 0.55 + Math.random() * 0.4; if (BR.isLive('flyRocket') || S.rockets.length < 5) launch(w * (0.12 + Math.random() * 0.76), h * (0.1 + Math.random() * 0.3)); }
+  for (const r of S.rockets) {
+    BR.call('flyRocket', r, dt); r.age += dt;
+    if (!Number.isFinite(r.x + r.y + r.vx + r.vy)) r.age = 99;
+    else if (r.y <= r.apex || (r.age > 0.3 && r.vy > 0) || r.age > 4) { burst(r); r.age = 99; }
+  }
+  S.rockets = S.rockets.filter((r) => r.age < 99);
+
+  S.sink.x = w * (0.5 + 0.3 * Math.sin(t * 0.23)); S.sink.y = h * (0.32 + 0.12 * Math.sin(t * 0.31));
+  for (const f of S.fountains) BR.call('sprayFountain', f, adder(f.x, f.y - 6), dt, t);
+  for (const s of S.sparks) {
+    BR.call('blowWind', s, t, dt); BR.call('pullSink', s, S.sink, dt); BR.call('flySpark', s, dt);
+    s.life -= dt;
+  }
+  S.sparks = S.sparks.filter((s) => s.life > 0 && Number.isFinite(s.x + s.y + s.vx + s.vy) && s.y < h * GROUND + 4 && s.x > -50 && s.x < w + 50);
+  for (const f of S.flashes) f.age += dt;
+  S.flashes = S.flashes.filter((f) => f.age < 0.6);
+
+  draw('drawSink', S.sink, t);
+  for (const f of S.flashes) draw('drawFlash', f);
+  for (const s of S.sparks) draw('drawTrail', s);
+  for (const s of S.sparks) draw('drawSpark', s);
+  for (const r of S.rockets) draw('drawRocket', r, t);
+  draw('paintSkyline', w, h, t);
+  for (const s of S.sparks) draw('reflectSpark', s, h);
+  for (const f of S.fountains) draw('drawFountain', f, t);
+  draw('paintGlow', w, h, S.sparks, t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

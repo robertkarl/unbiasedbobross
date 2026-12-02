@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>bobross</title>
+<title>unbiasedbobross</title>
 <style>
   :root {
     --bg: #15120f; --panel: #1d1915; --panel-2: #24201b; --line: #3a332b;
@@ -23,6 +23,7 @@
   #state { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; }
   #state.live { color: var(--red); border-color: var(--red); }
   #state.done { color: var(--green); border-color: var(--green); }
+  #state.interrupted { color: var(--yellow); border-color: var(--yellow); }
   #state.think { color: var(--yellow); border-color: var(--yellow); animation: blink 1.4s ease-in-out infinite; }
 
   main { display: grid; grid-template-columns: 570px 1fr; min-height: 0; }
@@ -48,7 +49,7 @@
   #toast small { color: var(--dim); margin-left: 8px; }
 
   #palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 8px; }
-  .chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 12.5px; border: 1px dashed var(--line); border-radius: 4px; color: var(--faint); white-space: nowrap; overflow: hidden; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font: inherit; font-size: 12.5px; border: 1px dashed var(--line); border-radius: 4px; color: var(--faint); white-space: nowrap; overflow: hidden; background: transparent; cursor: pointer; }
   .chip i { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--faint); }
   .chip.painting { color: var(--ink); border: 1px solid var(--yellow); }
   .chip.painting i { border-color: var(--yellow); animation: pulse .7s ease-in-out infinite alternate; }
@@ -57,6 +58,10 @@
   .chip.live i { background: var(--paint); border-color: var(--paint); }
   .chip.error { border-color: var(--red); color: var(--red); }
   .chip.helper { font-size: 11.5px; opacity: .8; }
+  .chip[aria-pressed="false"] { color: var(--dim); background: transparent; }
+  .chip[aria-pressed="false"] span { text-decoration: line-through; }
+  .chip[aria-pressed="false"] i { background: transparent; border-color: var(--dim); animation: none; }
+  .chip:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
 
   footer { display: grid; grid-template-columns: 1fr 330px; border-top: 1px solid var(--line); min-height: 0; }
   #voice { padding: 10px 22px; min-height: 0; display: flex; }
@@ -74,7 +79,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">bobross</span>
+  <span class="brand">unbiasedbobross</span>
   <span class="piece" id="piece"></span>
   <div class="stats">
     <span id="model"></span>
@@ -108,6 +113,7 @@ const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>':
 
 let units = [];
 let chips = new Map();
+const hiddenFunctions = new Set();
 let hostReady = false;
 let strokes = 0;
 let clockStart = null, clockStop = null;
@@ -118,11 +124,15 @@ const host = $('canvas');
 function install(u) {
   if (hostReady) host.contentWindow.postMessage({ br: 'install', name: u.name, code: u.code }, '*');
 }
+function sendVisibility(name) {
+  if (hostReady) host.contentWindow.postMessage({ br: 'visibility', name, visible: !hiddenFunctions.has(name) }, '*');
+}
 addEventListener('message', (ev) => {
   const m = ev.data;
-  if (!m || !m.br) return;
+  if (ev.source !== host.contentWindow || !m || !m.br) return;
   if (m.br === 'ready') {
     hostReady = true;
+    hiddenFunctions.forEach(sendVisibility);
     units.forEach(install);
     window.__brReady = true;
   } else if (m.br === 'error') {
@@ -135,7 +145,15 @@ addEventListener('message', (ev) => {
 function chip(name, helper) {
   let el = chips.get(name);
   if (el) return el;
-  el = document.createElement('div');
+  el = document.createElement('button');
+  el.type = 'button';
+  el.setAttribute('aria-pressed', String(!hiddenFunctions.has(name)));
+  el.onclick = () => {
+    if (hiddenFunctions.has(name)) hiddenFunctions.delete(name);
+    else hiddenFunctions.add(name);
+    el.setAttribute('aria-pressed', String(!hiddenFunctions.has(name)));
+    sendVisibility(name);
+  };
   el.className = 'chip' + (helper ? ' helper' : '');
   el.style.setProperty('--paint', PAINTS[chips.size % PAINTS.length]);
   el.innerHTML = `<i></i><span>${esc(name)}</span>`;
@@ -252,10 +270,14 @@ const on = {
     units = e.units;
     units.forEach((u) => { install(u); landed(u, true); });
     if (e.model) $('model').textContent = e.model;
-    if (e.elapsed != null) startClock(e.elapsed);
+    if (e.elapsed != null) startClock(e.startedAt ? Date.now() - e.startedAt : e.elapsed);
     e.narration.forEach((s) => say(s.kind, s.text));
     e.files.forEach(showFile);
-    if (e.finished) on.done();
+    if (e.interruption) on.interrupted(e.interruption);
+    else if (e.finished) {
+      on.done();
+      if (e.elapsed != null) clockStop = clockStart + e.elapsed;
+    }
   },
   meta(e) { $('model').textContent = e.model; },
   ponder(e) {
@@ -274,11 +296,31 @@ const on = {
     for (const el of chips.values()) el.classList.remove('painting');
     if (e.name && !chips.get(e.name)?.classList.contains('live')) chip(e.name, true).classList.add('painting');
   },
+  // A function still being written, runnable up to its last finished statement.
+  stroke(e) {
+    startClock();
+    install(e);
+    $('blank').style.opacity = 0;
+  },
   unit(e) {
     const i = units.findIndex((u) => u.key === e.key);
     if (i >= 0) units[i] = e; else units.push(e);
     install(e);
     landed(e, false);
+  },
+  interrupted(e) {
+    startClock();
+    clockStop = e.at ? Math.max(clockStart, performance.now() - Math.max(0, Date.now() - e.at)) : performance.now();
+    const labels = { length: 'output limit', error: 'agent error', aborted: 'cancelled', stop: 'stopped' };
+    const required = document.querySelectorAll('.chip:not(.helper)');
+    const completed = [...required].filter(el => el.classList.contains('live')).length;
+    $('state').textContent = (labels[e.reason] || 'interrupted') + ' · ' + completed + '/' + required.length;
+    $('state').className = 'interrupted';
+  },
+  resumed() {
+    clockStop = null;
+    $('state').textContent = 'painting';
+    $('state').className = 'live';
   },
   done() {
     clockStop = performance.now();

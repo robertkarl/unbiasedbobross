@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// bobross: watch an agent paint software.
-//   bobross paint  [--piece particles] [--agent claude | --cmd '...'] [--record out.mp4]
-//   bobross replay <tape.jsonl> [--speed 1] [--record out.mp4]
-//   bobross serve  [--piece particles]        (proxy + viewer only; run the agent yourself)
+// unbiasedbobross: watch an agent paint software.
+//   unbiasedbobross paint  [--piece particles] [--agent claude | --cmd '...'] [--record out.mp4]
+//   unbiasedbobross replay <tape.jsonl> [--speed 1] [--record out.mp4]
+//   unbiasedbobross serve  [--piece particles]        (proxy + viewer only; run the agent yourself)
+//   unbiasedbobross timing <tape.jsonl>...            (dead time: how long the canvas sat still)
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -35,10 +36,10 @@ const { values: opt, positionals } = parseArgs({
     tap: { type: 'string' }, // 'stdout' (claude's own partial-message stream) or 'proxy'
   },
 });
-const [command, arg] = positionals;
+const [command, arg, ...rest] = positionals;
 const port = Number(opt.port);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const log = (...a) => console.error('[bobross]', ...a);
+const log = (...a) => console.error('[unbiasedbobross]', ...a);
 
 function loadPiece(name) {
   const dir = path.join(ROOT, 'pieces', name);
@@ -100,10 +101,13 @@ function tapClaudeStdout(child, studio) {
 }
 
 function runAgent(workdir, proxyUrl, studio) {
-  const prompt = 'Read SPEC.md in this directory and implement it exactly as written.';
+  // The spec rides in the prompt: reading it from disk costs a whole model round
+  // trip before the first stroke. --cmd goes through a shell, so it keeps the short form.
+  const short = 'Read SPEC.md in this directory and implement it exactly as written.';
+  const prompt = `Implement this spec exactly as written. It is also saved as SPEC.md in this directory; do not read it again.\n\n${fs.readFileSync(path.join(workdir, 'SPEC.md'), 'utf8')}`;
   let child;
   if (opt.cmd) {
-    child = spawn(opt.cmd.replaceAll('{prompt}', JSON.stringify(prompt)), {
+    child = spawn(opt.cmd.replaceAll('{prompt}', JSON.stringify(short)), {
       cwd: workdir, shell: true, stdio: ['ignore', 'inherit', 'inherit'],
       env: agentEnv({ ANTHROPIC_BASE_URL: proxyUrl, OPENAI_BASE_URL: `${proxyUrl}/v1`, BOBROSS_PROXY: proxyUrl }),
     });
@@ -124,7 +128,7 @@ function runAgent(workdir, proxyUrl, studio) {
     const piDir = `${workdir}-pi`;
     fs.mkdirSync(piDir, { recursive: true });
     fs.writeFileSync(path.join(piDir, 'models.json'), JSON.stringify({
-      providers: { bobross: { api: 'openai-completions', apiKey: 'local', baseUrl: `${proxyUrl}/v1`, models: [{
+      providers: { unbiasedbobross: { api: 'openai-completions', apiKey: 'local', baseUrl: `${proxyUrl}/v1`, models: [{
         id: opt.model, name: opt.model, reasoning: true, input: ['text'],
         contextWindow: Number(opt.context), maxTokens: 32768,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -134,7 +138,7 @@ function runAgent(workdir, proxyUrl, studio) {
       }] } },
     }, null, 2));
     const args = ['-p', '--no-session', '--no-context-files', '--no-extensions', '--no-skills', '--no-prompt-templates', '--offline',
-      '--tools', 'read,write,edit', '--provider', 'bobross', '--model', opt.model, '--thinking', opt.effort, prompt];
+      '--tools', 'read,write,edit', '--provider', 'unbiasedbobross', '--model', opt.model, '--thinking', opt.effort, prompt];
     child = spawn('pi', args, { cwd: workdir, stdio: ['ignore', 'inherit', 'inherit'], env: agentEnv({ PI_CODING_AGENT_DIR: piDir }) });
   } else {
     throw new Error(`unknown agent "${opt.agent}"; use --cmd '<command with {prompt}>'`);
@@ -144,7 +148,7 @@ function runAgent(workdir, proxyUrl, studio) {
 
 async function main() {
   if (command === 'replay') {
-    if (!arg) throw new Error('usage: bobross replay <tape.jsonl>');
+    if (!arg) throw new Error('usage: unbiasedbobross replay <tape.jsonl>');
     const head = tapeHeader(arg);
     const { dir, piece } = loadPiece(head.piece);
     const studio = new Studio({ workdir: head.workdir, piece });
@@ -156,6 +160,16 @@ async function main() {
     await finishUp(studio, rec);
     if (rec) process.exit(0);
     log('replay finished; viewer stays up (ctrl-c to quit)');
+    return;
+  }
+
+  if (command === 'timing') {
+    const { tapeTiming, timingLine } = await import('../src/timing.js');
+    for (const tape of [arg, ...rest].filter(Boolean)) {
+      const { piece } = loadPiece(tapeHeader(tape).piece);
+      console.log(timingLine(path.basename(tape, '.jsonl'), tapeTiming(tape, piece)));
+      if (piece.strokes !== false) console.log(timingLine('  without strokes', tapeTiming(tape, piece, { strokes: false })));
+    }
     return;
   }
 
@@ -191,11 +205,11 @@ async function main() {
     process.exit(code ?? 0);
   }
 
-  console.error(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 6).join('\n').replace(/^\/\/ ?/gm, ''));
+  console.error(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 7).join('\n').replace(/^\/\/ ?/gm, ''));
   process.exit(command ? 1 : 0);
 }
 
 main().catch((e) => {
-  console.error('[bobross]', e.message);
+  console.error('[unbiasedbobross]', e.message);
   process.exit(1);
 });

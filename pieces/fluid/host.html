@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+<canvas id="c"></canvas>
+<script src="/viewer/runtime.js"></script>
+<script>
+// The host owns the fields, the order of the solver steps and the frame loop. It never
+// changes; the model only supplies the functions it calls.
+const FNS = ["paintDye", "drawNozzle", "injectDye", "advectDye", "fadeDye", "injectForce", "advectVelocity", "computeDivergence", "solvePressure", "subtractGradient", "setBounds", "computeCurl", "confineVorticity", "paintSheen"];
+BR.stub(FNS);
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+function draw(name, ...args) { ctx.save(); BR.call(name, ctx, ...args); ctx.restore(); }
+
+// Cells 1..NX by 1..NY are fluid; row and column 0 and N+1 are the border.
+const NX = 144, NY = 96, SZ = (NX + 2) * (NY + 2);
+function IX(i, j) { return i + (NX + 2) * j; }
+const F = {};
+for (const k of ['u', 'v', 'u0', 'v0', 'r', 'g', 'b', 'r0', 'g0', 'b0', 'p', 'div', 'curl']) F[k] = new Float32Array(SZ);
+// Bilinear sample of field a at fractional cell coordinates, clamped to the fluid.
+function sample(a, x, y) {
+  x = x < 0.5 ? 0.5 : x > NX + 0.5 ? NX + 0.5 : x; y = y < 0.5 ? 0.5 : y > NY + 0.5 ? NY + 0.5 : y;
+  const i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = i + (NX + 2) * j;
+  return (a[k] * (1 - fx) + a[k + 1] * fx) * (1 - fy) + (a[k + NX + 2] * (1 - fx) + a[k + NX + 3] * fx) * fy;
+}
+function hueRGB(hue) { const f = (n) => { const k = (n + hue / 60) % 6; return 1 - Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; }
+
+// Underpainting: a few still blobs of dye and one slow whirl, so the first functions have something to show.
+(function seed() {
+  const blobs = [[0.25, 0.3, 200], [0.7, 0.35, 330], [0.5, 0.7, 45], [0.82, 0.75, 150], [0.15, 0.78, 280]];
+  for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+    const k = IX(i, j), dx = i - NX / 2, dy = j - NY / 2, fall = Math.exp(-(dx * dx + dy * dy) / 2600);
+    F.u[k] = -dy * 0.45 * fall; F.v[k] = dx * 0.45 * fall;
+    for (const [bx, by, hue] of blobs) {
+      const a = Math.exp(-((i - bx * NX) ** 2 + (j - by * NY) ** 2) / 90), c = hueRGB(hue);
+      F.r[k] += a * c[0]; F.g[k] += a * c[1]; F.b[k] += a * c[2];
+    }
+  }
+})();
+const nozzles = [{ x: NX * 0.12, y: NY * 0.5 }, { x: NX * 0.88, y: NY * 0.5 }, { x: NX * 0.5, y: NY * 0.9 }].map((n, i) => ({ ...n, dx: 1, dy: 0, r: 1, g: 1, b: 1, radius: 3.5, base: [0, Math.PI, -Math.PI / 2][i], hue: i * 120 }));
+function aim(t) {
+  for (const [i, n] of nozzles.entries()) {
+    const a = n.base + 0.7 * Math.sin(t * (0.5 + 0.13 * i) + i * 2);
+    n.dx = Math.cos(a); n.dy = Math.sin(a);
+    [n.r, n.g, n.b] = hueRGB((n.hue + t * 14) % 360);
+  }
+}
+// The pointer stirs the fluid directly; that is the host's job, not the model's.
+let ptr = null;
+addEventListener('pointermove', (e) => {
+  const x = e.clientX / innerWidth * NX + 1, y = e.clientY / innerHeight * NY + 1;
+  if (ptr) { ptr.vx = (x - ptr.x) * 30; ptr.vy = (y - ptr.y) * 30; ptr.x = x; ptr.y = y; ptr.hot = 4; } else ptr = { x, y, vx: 0, vy: 0, hot: 0 };
+});
+function stir(t) {
+  if (!ptr || ptr.hot-- <= 0) return;
+  const c = hueRGB((t * 60) % 360);
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+    const x = (ptr.x + i) | 0, y = (ptr.y + j) | 0;
+    if (x < 1 || x > NX || y < 1 || y > NY) continue;
+    const k = IX(x, y), a = Math.exp(-(i * i + j * j) / 5);
+    F.u[k] += ptr.vx * a * 0.5; F.v[k] += ptr.vy * a * 0.5; F.r[k] += c[0] * a * 0.4; F.g[k] += c[1] * a * 0.4; F.b[k] += c[2] * a * 0.4;
+  }
+}
+// A half-written solver step must not poison the fields for good.
+function clampField(a, lo, hi) { for (let k = 0; k < SZ; k++) { const x = a[k]; if (!(x >= lo)) a[k] = x < lo ? lo : 0; else if (x > hi) a[k] = hi; } }
+
+// Only the gradient of pressure matters; with walls all round its mean drifts, so pin it to zero.
+function centre(a) { let m = 0; for (let k = 0; k < SZ; k++) m += a[k]; m /= SZ; if (m) for (let k = 0; k < SZ; k++) a[k] -= m; }
+const off = document.createElement('canvas'); off.width = NX; off.height = NY;
+const octx = off.getContext('2d');
+const img = octx.createImageData(NX, NY);
+for (let o = 3; o < img.data.length; o += 4) img.data[o] = 255;
+const mini = document.createElement('canvas'); mini.width = NX; mini.height = NY;
+const mctx = mini.getContext('2d');
+const mimg = mctx.createImageData(NX, NY);
+// Solver internals the eye cannot see in the dye get a small gauge each, lit once their function exists.
+const GAUGES = [['computeDivergence', 'div', 'divergence', 0.8], ['solvePressure', 'p', 'pressure', 6], ['computeCurl', 'curl', 'curl', 3]];
+function gauges(w, h) {
+  let n = 0;
+  for (const [fn, key, label, scale] of GAUGES) {
+    if (!BR.isLive(fn)) continue;
+    const a = F[key], d = mimg.data;
+    for (let j = 1; j <= NY; j++) for (let i = 1; i <= NX; i++) {
+      const x = Math.max(-1, Math.min(1, a[IX(i, j)] / scale)), o = 4 * ((i - 1) + (j - 1) * NX), m = Math.abs(x) * 255;
+      d[o] = x > 0 ? m : m * 0.15; d[o + 1] = m * 0.45; d[o + 2] = x < 0 ? m : m * 0.15; d[o + 3] = 255;
+    }
+    mctx.putImageData(mimg, 0, 0);
+    const gw = Math.round(w * 0.15), gh = Math.round(gw * NY / NX), gx = 14 + n++ * (gw + 10), gy = h - gh - 14;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(mini, gx, gy, gw, gh);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeRect(gx + 0.5, gy + 0.5, gw, gh);
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '12px ui-monospace, monospace'; ctx.fillText(label, gx + 6, gy + 15);
+  }
+}
+
+let w = 0, h = 0, t = 0, last = performance.now();
+function size() { w = canvas.width = innerWidth; h = canvas.height = innerHeight; }
+addEventListener('resize', size); size();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 30); last = now; t += dt;
+  aim(t);
+  BR.call('injectDye', F, nozzles, dt);
+  BR.call('injectForce', F, nozzles, dt);
+  stir(t);
+  BR.call('computeCurl', F);
+  BR.call('confineVorticity', F, dt);
+  F.u0.set(F.u); F.v0.set(F.v);
+  BR.call('advectVelocity', F, dt);
+  BR.call('computeDivergence', F);
+  BR.call('solvePressure', F);
+  BR.call('subtractGradient', F);
+  BR.call('setBounds', F);
+  clampField(F.u, -80, 80); clampField(F.v, -80, 80); clampField(F.p, -1e4, 1e4);
+  centre(F.p);
+  F.r0.set(F.r); F.g0.set(F.g); F.b0.set(F.b);
+  BR.call('advectDye', F, dt);
+  BR.call('fadeDye', F, dt);
+  clampField(F.r, 0, 4); clampField(F.g, 0, 4); clampField(F.b, 0, 4);
+
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+  if (BR.isLive('paintDye')) {
+    BR.call('paintDye', img, F);
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(off, 0, 0, w, h);
+  }
+  for (const n of nozzles) draw('drawNozzle', (n.x - 0.5) / NX * w, (n.y - 0.5) / NY * h, n, t);
+  draw('paintSheen', w, h, t);
+  gauges(w, h);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>

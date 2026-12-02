@@ -1,0 +1,128 @@
+{
+  "name": "pagoda",
+  "title": "Pagoda in the Garden",
+  "entry": "pagoda.js",
+  "source": "beautifulprompts/voxel-pagoda-prompt.txt",
+  "functions": [
+    {
+      "name": "paintSky",
+      "sig": "paintSky(ctx, w, h, t)",
+      "does": "The backdrop behind the diorama: a soft spring-morning gradient from pale blue to peach, a hazy sun and two or three drifting clouds."
+    },
+    {
+      "name": "buildGround",
+      "sig": "buildGround()",
+      "does": "The lawn: fill `y` 0..2 with earth brown and `y` = 3 with grass in patchy greens, then a few low grassy mounds one voxel high."
+    },
+    {
+      "name": "buildPond",
+      "sig": "buildPond()",
+      "does": "The pond: water discs in two blues at `y` = 3, a darker deep centre, and a rim of grey stones standing one voxel above the grass."
+    },
+    {
+      "name": "buildPath",
+      "sig": "buildPath()",
+      "does": "A stepping-stone path of pale stone slabs from the south edge to the platform, with gravel either side."
+    },
+    {
+      "name": "buildPlatform",
+      "sig": "buildPlatform()",
+      "does": "The stone platform under the pagoda, a paler top course, and three steps down to the path on the south side."
+    },
+    {
+      "name": "buildFirstStorey",
+      "sig": "buildFirstStorey()",
+      "does": "Storey 1: cream walls, red corner posts and beams, a dark doorway facing south, lattice windows on the south and east walls."
+    },
+    {
+      "name": "buildFirstRoof",
+      "sig": "buildFirstRoof()",
+      "does": "Roof 1: a wide teal roof with a red underside rim, a lighter ridge line along the edges, corner tips lifted and tipped with gold."
+    },
+    {
+      "name": "buildSecondStorey",
+      "sig": "buildSecondStorey()",
+      "does": "Storey 2: narrower cream walls with red posts, a red balcony rail around its foot, windows."
+    },
+    {
+      "name": "buildSecondRoof",
+      "sig": "buildSecondRoof()",
+      "does": "Roof 2: the same roof shape, smaller, corners lifted and gold-tipped."
+    },
+    {
+      "name": "buildThirdStorey",
+      "sig": "buildThirdStorey()",
+      "does": "Storey 3: the smallest storey, red posts, cream walls, a round window on the south and east faces."
+    },
+    {
+      "name": "buildThirdRoof",
+      "sig": "buildThirdRoof()",
+      "does": "Roof 3: the top roof, steeper, rising to a point, corners lifted and gold-tipped."
+    },
+    {
+      "name": "buildSpire",
+      "sig": "buildSpire()",
+      "does": "The golden spire: a thin mast with stacked rings of decreasing size and a small ball at the tip."
+    },
+    {
+      "name": "buildLanterns",
+      "sig": "buildLanterns()",
+      "does": "Lanterns: a glowing voxel hanging under each corner of roofs 1 and 2, and four stone lanterns along the path, each a post, a glowing box and a cap."
+    },
+    {
+      "name": "buildBridge",
+      "sig": "buildBridge()",
+      "does": "The arched red bridge over the pond: a deck that rises to the middle and falls again, posts and handrails on both sides."
+    },
+    {
+      "name": "buildCherryTrees",
+      "sig": "buildCherryTrees()",
+      "does": "Four cherry trees: a dark leaning trunk with a couple of branches, and a crown of several overlapping blossom balls in three pinks, with stray petals on the grass below."
+    },
+    {
+      "name": "buildPines",
+      "sig": "buildPines()",
+      "does": "Five or six pines in the north-east: a brown trunk and stacked dark-green discs that narrow to a tip, heights varied."
+    },
+    {
+      "name": "buildBamboo",
+      "sig": "buildBamboo()",
+      "does": "A bamboo grove in the north-west corner: twenty or so thin green stalks of varied height with darker joints and small leaf tufts at the top."
+    },
+    {
+      "name": "buildRocks",
+      "sig": "buildRocks()",
+      "does": "A rock garden in the south-west: a raked pale gravel bed with three mossy boulders of different sizes."
+    },
+    {
+      "name": "buildToriiGate",
+      "sig": "buildToriiGate()",
+      "does": "The torii gate over the path: two red posts, a double crossbeam wider than the posts, a dark cap on top."
+    },
+    {
+      "name": "buildFlowers",
+      "sig": "buildFlowers()",
+      "does": "Small touches: flowers in four colours dotted over the lawn, round bushes, lily pads with pink blooms and two orange koi in the pond."
+    },
+    {
+      "name": "buildFence",
+      "sig": "buildFence()",
+      "does": "A low dark-wood fence with posts along the north and west edges of the garden."
+    },
+    {
+      "name": "paintPetals",
+      "sig": "paintPetals(ctx, w, h, t)",
+      "does": "Cherry petals drifting down across the whole canvas: sixty or so small pink flecks that fall, sway sideways and wrap."
+    },
+    {
+      "name": "paintGlow",
+      "sig": "paintGlow(ctx, w, h, t)",
+      "does": "Warm light: a soft pulsing radial glow at each lantern, placed with `project`, drawn with `globalCompositeOperation = 'lighter'`."
+    },
+    {
+      "name": "paintVignette",
+      "sig": "paintVignette(ctx, w, h, t)",
+      "does": "A soft vignette around the edges, and a small signature in the bottom right corner."
+    }
+  ]
+}
